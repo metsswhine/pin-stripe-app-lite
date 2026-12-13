@@ -1,0 +1,549 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .font-display {
+    font-family: 'Outfit', 'Noto Sans JP', sans-serif;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.touch-none-canvas {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@keyframes broadcastSlideLeft {
+  0% {
+    opacity: 0;
+    transform: translateX(-36px) skewX(-6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) skewX(0deg);
+  }
+}
+
+@keyframes broadcastSlideRight {
+  0% {
+    opacity: 0;
+    transform: translateX(36px) skewX(-6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) skewX(0deg);
+  }
+}
+
+@keyframes broadcastVsSlam {
+  0% {
+    opacity: 0;
+    transform: scale(2.2) rotate(-12deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(0.94) rotate(-4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-6deg);
+  }
+}
+
+@keyframes broadcastCardIn {
+  0% {
+    opacity: 0;
+    transform: translateX(22px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes broadcastPulseRing {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.92);
+  }
+  70% {
+    opacity: 0;
+    transform: scale(1.75);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.75);
+  }
+}
+
+.animate-broadcast-left {
+  animation: broadcastSlideLeft 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-broadcast-right {
+  animation: broadcastSlideRight 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-broadcast-vs {
+  animation: broadcastVsSlam 480ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+
+.animate-broadcast-card {
+  animation: broadcastCardIn 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-broadcast-ring {
+  animation: broadcastPulseRing 1.3s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes inningBannerSlam {
+  0% {
+    opacity: 0;
+    transform: translateX(-48px) skewX(-10deg) scale(0.92);
+  }
+  65% {
+    opacity: 1;
+    transform: translateX(4px) skewX(-4deg) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) skewX(0deg) scale(1);
+  }
+}
+
+@keyframes inningStreakSweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+  50% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(120%);
+  }
+}
+
+.animate-inning-slam {
+  animation: inningBannerSlam 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-inning-streak {
+  animation: inningStreakSweep 900ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
+@keyframes replayBumperWipe {
+  0% {
+    opacity: 0;
+    transform: translateX(-30%) skewX(-14deg) scale(1.08);
+  }
+  25% {
+    opacity: 1;
+    transform: translateX(0%) skewX(-10deg) scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: translateX(4%) skewX(-10deg) scale(1.02);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(32%) skewX(-10deg) scale(1.06);
+  }
+}
+
+@keyframes resultZoomSlam {
+  0% {
+    opacity: 0;
+    transform: scale(0.58) translateY(18px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.05) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes resultScorePop {
+  0% {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-replay-bumper {
+  animation: replayBumperWipe 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-result-zoom {
+  animation: resultZoomSlam 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-result-score {
+  animation: resultScorePop 460ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+}
+
+@keyframes roundRowSlam {
+  0% {
+    opacity: 0;
+    transform: scale(1.24) translateY(-10px);
+    filter: brightness(1.6);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.97) translateY(2px);
+    filter: brightness(1.15);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    filter: brightness(1);
+  }
+}
+
+@keyframes verdictForegroundDoom {
+  0% {
+    opacity: 0;
+    transform: scale(3.5) rotate(-4deg);
+    filter: blur(4px) brightness(1.8);
+  }
+  52% {
+    opacity: 1;
+    transform: scale(0.91) rotate(1deg);
+    filter: blur(0px) brightness(1.25);
+  }
+  76% {
+    opacity: 1;
+    transform: scale(1.04) rotate(-0.5deg);
+    filter: brightness(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+    filter: brightness(1);
+  }
+}
+
+@keyframes verdictShockwave {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.45);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.15);
+  }
+}
+
+@keyframes impactRecoil {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  18% {
+    transform: translate3d(-4px, 4px, 0);
+  }
+  36% {
+    transform: translate3d(4px, -3px, 0);
+  }
+  54% {
+    transform: translate3d(-3px, -2px, 0);
+  }
+  72% {
+    transform: translate3d(2px, 2px, 0);
+  }
+}
+
+@keyframes slowSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-round-slam {
+  animation: roundRowSlam 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-verdict-doom {
+  animation: verdictForegroundDoom 540ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-verdict-shockwave {
+  animation: verdictShockwave 680ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+
+.animate-impact-recoil {
+  animation: impactRecoil 320ms ease-out 140ms both;
+}
+
+.animate-slow-spin {
+  animation: slowSpin 18s linear infinite;
+}
+
+@keyframes ceremonyPanZoomA {
+  0% {
+    transform: scale(1.42) translate3d(11%, -10%, 0);
+  }
+  100% {
+    transform: scale(1.36) translate3d(-10%, -10%, 0);
+  }
+}
+
+@keyframes ceremonyPanZoomB {
+  0% {
+    transform: scale(1.44) translate3d(6%, -12%, 0);
+  }
+  100% {
+    transform: scale(1.34) translate3d(-6%, 10%, 0);
+  }
+}
+
+@keyframes ceremonyPanZoomC {
+  0% {
+    transform: scale(1.42) translate3d(-11%, -7%, 0);
+  }
+  100% {
+    transform: scale(1.34) translate3d(10%, -9%, 0);
+  }
+}
+
+@keyframes ceremonyFlashCut {
+  0% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-ceremony-a {
+  animation: ceremonyPanZoomA 1.65s cubic-bezier(0.22, 0, 0.22, 1) forwards;
+  will-change: transform;
+}
+
+.animate-ceremony-b {
+  animation: ceremonyPanZoomB 1.65s cubic-bezier(0.22, 0, 0.22, 1) forwards;
+  will-change: transform;
+}
+
+.animate-ceremony-c {
+  animation: ceremonyPanZoomC 1.65s cubic-bezier(0.22, 0, 0.22, 1) forwards;
+  will-change: transform;
+}
+
+.animate-ceremony-flash {
+  animation: ceremonyFlashCut 280ms ease-out forwards;
+}
+
+@keyframes tournamentStageSlam {
+  0% {
+    opacity: 0;
+    transform: scale(3.4) skewX(-12deg) rotate(-3deg);
+    filter: blur(6px) brightness(2);
+  }
+  58% {
+    opacity: 1;
+    transform: scale(0.92) skewX(-6deg) rotate(1deg);
+    filter: blur(0px) brightness(1.3);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(1.04) skewX(-4deg) rotate(-0.5deg);
+    filter: brightness(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) skewX(-4deg) rotate(0deg);
+    filter: brightness(1);
+  }
+}
+
+@keyframes tournamentSubtitleRise {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.94);
+    letter-spacing: 0.45em;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    letter-spacing: 0.24em;
+  }
+}
+
+@keyframes energyOrbFizz {
+  0%, 100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  50% {
+    transform: scale(1.08);
+    filter: brightness(1.22);
+  }
+}
+
+.animate-tournament-stage-slam {
+  animation: tournamentStageSlam 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-tournament-subtitle {
+  animation: tournamentSubtitleRise 500ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
+}
+
+.animate-energy-orb {
+  animation: energyOrbFizz 900ms ease-in-out infinite;
+}
+
+@keyframes startButtonBlink {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1.02);
+    filter: brightness(1.16) drop-shadow(0 0 18px rgba(56, 189, 248, 0.55));
+  }
+  50% {
+    opacity: 0.36;
+    transform: scale(0.985);
+    filter: brightness(0.84) drop-shadow(0 0 6px rgba(56, 189, 248, 0.22));
+  }
+}
+
+@keyframes startAuraPulse {
+  0%, 100% {
+    opacity: 0.85;
+    transform: scale(1.06);
+  }
+  50% {
+    opacity: 0.2;
+    transform: scale(0.92);
+  }
+}
+
+@keyframes startSheenSweep {
+  0%, 58% {
+    opacity: 0;
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  72% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(240%) skewX(-22deg);
+  }
+}
+
+@keyframes startScreenExit {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.03);
+    filter: brightness(1.22);
+  }
+}
+
+.animate-start-blink {
+  animation: startButtonBlink 2.5s ease-in-out infinite;
+}
+
+.animate-start-blink:hover,
+.animate-start-blink:focus-within {
+  animation-play-state: paused;
+  opacity: 1;
+  transform: scale(1.04);
+  filter: brightness(1.2) drop-shadow(0 0 22px rgba(251, 191, 36, 0.65));
+}
+
+.animate-start-aura {
+  animation: startAuraPulse 2.5s ease-in-out infinite;
+}
+
+.animate-start-sheen {
+  animation: startSheenSweep 3.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-start-exit {
+  animation: startScreenExit 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.arcade-outline-title {
+  text-shadow:
+    -1.5px -1.5px 0 #091338,
+     1.5px -1.5px 0 #091338,
+    -1.5px  1.5px 0 #091338,
+     1.5px  1.5px 0 #091338,
+     0px    2.5px 0 #050a24,
+     0px    0px   10px rgba(251, 191, 36, 0.45);
+}
+
+.arcade-outline-banner {
+  text-shadow:
+    -2px -2px 0 #061036,
+     2px -2px 0 #061036,
+    -2px  2px 0 #061036,
+     2px  2px 0 #061036,
+     0px  4px 0 #040922,
+     0px  0px 16px rgba(56, 189, 248, 0.65);
+}
+
+.arcade-outline-cta {
+  text-shadow:
+    0px 1px 0 rgba(255, 251, 214, 0.85),
+    0px 2px 3px rgba(120, 42, 0, 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-broadcast-left,
+  .animate-broadcast-right,
+  .animate-broadcast-vs,
+  .animate-broadcast-card,
+  .animate-broadcast-ring,
+  .animate-inning-slam,
+  .animate-inning-streak,
+  .animate-replay-bumper,
+  .animate-result-zoom,
+  .animate-result-score,
+  .animate-round-slam,
+  .animate-verdict-doom,
+  .animate-verdict-shockwave,
+  .animate-impact-recoil,
+  .animate-slow-spin,
+  .animate-ceremony-a,
+  .animate-ceremony-b,
+  .animate-ceremony-c,
+  .animate-ceremony-flash,
+  .animate-tournament-stage-slam,
+  .animate-tournament-subtitle,
+  .animate-energy-orb,
+  .animate-start-blink,
+  .animate-start-aura,
+  .animate-start-sheen,
+  .animate-start-exit {
+    animation: none !important;
+  }
+}
