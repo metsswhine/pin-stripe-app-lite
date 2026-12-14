@@ -58,39 +58,123 @@ export const GEAR_CATALOG: GearItem[] = [
     accentColor: '#F59E0B',
   },
 
-  // Gloves (CURVE)
+  // Gloves (POWER +5..+40, Banana also CURVE +30)
   {
-    id: 'glove_knit_grip',
+    id: 'glove_ragged',
     slot: 'glove',
-    name: 'エントリーグリップグローブ',
-    description: '指先の引っ掛かりを増やし、安定したカーブ回転を生む。',
+    name: 'ボロいグローブ',
+    description: '擦り切れた入門グローブ。わずかにパワーを底上げする。',
     rarity: 'COMMON',
-    powerBonus: 0,
-    curveBonus: 20,
+    powerBonus: 5,
+    curveBonus: 0,
+    speedBonus: 0,
+    accentColor: '#78716C',
+    imageUrl: '/assets/aistudio/ボロいグローブ.jpg',
+    imageChroma: 'green_soft',
+  },
+  {
+    id: 'glove_cloth',
+    slot: 'glove',
+    name: '布のグローブ',
+    description: '軽くて扱いやすい布製グローブ。基本パワーが安定する。',
+    rarity: 'COMMON',
+    powerBonus: 8,
+    curveBonus: 0,
+    speedBonus: 0,
+    accentColor: '#94A3B8',
+    imageUrl: '/assets/aistudio/布のグローブ.jpg',
+    imageChroma: 'green_soft',
+  },
+  {
+    id: 'glove_leather',
+    slot: 'glove',
+    name: '皮のグローブ',
+    description: '手になじむ本革仕上げ。しっかりとした押し出しを生む。',
+    rarity: 'COMMON',
+    powerBonus: 12,
+    curveBonus: 0,
+    speedBonus: 0,
+    accentColor: '#B45309',
+    imageUrl: '/assets/aistudio/皮のグローブ.jpg',
+    imageChroma: 'green_soft',
+  },
+  {
+    id: 'glove_red',
+    slot: 'glove',
+    name: '赤グローブ',
+    description: '鮮烈なレッドモデルの競技用グローブ。力強い投球を支える。',
+    rarity: 'RARE',
+    powerBonus: 15,
+    curveBonus: 0,
+    speedBonus: 0,
+    accentColor: '#EF4444',
+    imageUrl: '/assets/aistudio/赤グローブ.jpg',
+    imageChroma: 'green_soft',
+  },
+  {
+    id: 'glove_banana',
+    slot: 'glove',
+    name: 'バナナグローブ',
+    description: '滑らかなバナナ皮仕立ての特注グローブ。パワーに加えカーブ性能も大幅上昇！',
+    rarity: 'RARE',
+    powerBonus: 18,
+    curveBonus: 30,
+    speedBonus: 0,
+    accentColor: '#EAB308',
+    imageUrl: '/assets/aistudio/バナナグローブ.jpg',
+    imageChroma: 'green_soft',
+  },
+  {
+    id: 'glove_idol',
+    slot: 'glove',
+    name: 'アイドルグローブ',
+    description: 'レースとリボンが輝くステージ仕様グローブ。華麗かつパワフルな一投を放つ。',
+    rarity: 'EPIC',
+    powerBonus: 24,
+    curveBonus: 0,
+    speedBonus: 0,
+    accentColor: '#EC4899',
+    imageUrl: '/assets/aistudio/アイドルグローブ.jpg',
+    imageChroma: 'green_soft',
+  },
+  {
+    id: 'glove_bunny',
+    slot: 'glove',
+    name: 'バニーグローブ',
+    description: '艶やかなブラックレースの上位グローブ。高い握力で豪速球を叩き込む。',
+    rarity: 'EPIC',
+    powerBonus: 30,
+    curveBonus: 0,
     speedBonus: 0,
     accentColor: '#A855F7',
+    imageUrl: '/assets/aistudio/バニーグローブ.jpg',
+    imageChroma: 'green_soft',
   },
   {
-    id: 'glove_pro_spin',
+    id: 'glove_steel',
     slot: 'glove',
-    name: 'プロスピンレザーグローブ',
-    description: '立体シリコンパームが強烈なサイドスピンとキレを生み出す。',
-    rarity: 'RARE',
-    powerBonus: 0,
-    curveBonus: 55,
-    speedBonus: 0,
-    accentColor: '#8B5CF6',
-  },
-  {
-    id: 'glove_phantom_hook',
-    slot: 'glove',
-    name: 'ファントムフックグローブ',
-    description: '極限の回転制御でレーン奥から鋭く曲がる伝説のグローブ。',
+    name: '鋼鉄のグローブ',
+    description: '重厚な鋼鉄装甲を纏ったヘビーガントレット。圧倒的な破壊力を発揮する。',
     rarity: 'LEGEND',
-    powerBonus: 0,
-    curveBonus: 100,
+    powerBonus: 35,
+    curveBonus: 0,
     speedBonus: 0,
-    accentColor: '#D946EF',
+    accentColor: '#64748B',
+    imageUrl: '/assets/aistudio/鋼鉄のグローブ.jpg',
+    imageChroma: 'green_soft',
+  },
+  {
+    id: 'glove_dino',
+    slot: 'glove',
+    name: '恐竜グローブ',
+    description: '太古の龍鱗を纏う最強グローブ。極限のパワーでピンを粉砕する。',
+    rarity: 'LEGEND',
+    powerBonus: 40,
+    curveBonus: 0,
+    speedBonus: 0,
+    accentColor: '#16A34A',
+    imageUrl: '/assets/aistudio/恐竜グローブ.jpg',
+    imageChroma: 'green_soft',
   },
 
   // Shoes (SPEED)
@@ -138,14 +222,21 @@ export function getGearCatalogBySlot(slot: GearSlotType): GearItem[] {
   return GEAR_CATALOG.filter((g) => g.slot === slot);
 }
 
+export const DEFAULT_OWNED_GLOVE_IDS: string[] = GEAR_CATALOG.filter(
+  (g) => g.slot === 'glove'
+).map((g) => g.id);
+
 export function loadOwnedGearIds(): string[] {
   try {
     const raw = localStorage.getItem(OWNED_GEAR_STORAGE_KEY);
-    if (!raw) return [];
+    if (!raw) return [...DEFAULT_OWNED_GLOVE_IDS];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((v) => typeof v === 'string') : [];
+    const validSaved = Array.isArray(parsed)
+      ? parsed.filter((v): v is string => typeof v === 'string' && Boolean(getGearById(v)))
+      : [];
+    return Array.from(new Set([...DEFAULT_OWNED_GLOVE_IDS, ...validSaved]));
   } catch {
-    return [];
+    return [...DEFAULT_OWNED_GLOVE_IDS];
   }
 }
 
@@ -181,9 +272,9 @@ export function loadEquippedLoadout(fallbackBallId?: BallTypeId): EquippedLoadou
     const parsed = JSON.parse(raw) as Partial<EquippedLoadout>;
     return {
       ballId: parsed.ballId ?? fallbackBallId ?? 'normal',
-      armSupporterId: parsed.armSupporterId ?? null,
-      gloveId: parsed.gloveId ?? null,
-      shoesId: parsed.shoesId ?? null,
+      armSupporterId: getGearById(parsed.armSupporterId)?.id ?? null,
+      gloveId: getGearById(parsed.gloveId)?.id ?? null,
+      shoesId: getGearById(parsed.shoesId)?.id ?? null,
     };
   } catch {
     return { ...DEFAULT_LOADOUT, ballId: fallbackBallId ?? 'normal' };

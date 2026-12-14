@@ -50,7 +50,7 @@ const SLOT_META: Record<
 > = {
   glove: {
     label: 'グローブ',
-    statLabel: 'CURVE',
+    statLabel: 'POWER',
     accentText: 'text-purple-300',
     borderClass: 'border-purple-400/50',
     glowClass: 'bg-purple-500/15',
@@ -91,6 +91,41 @@ const SlotGlyph: React.FC<{ slot: GearSlotType; equipped: GearItem | null }> = (
   }
   return <Shield className="w-7 h-7" style={{ color }} />;
 };
+
+const GearVisual: React.FC<{
+  slot: GearSlotType;
+  gear: GearItem | null;
+  className?: string;
+}> = ({ slot, gear, className = 'w-10 h-10' }) => {
+  const cutoutUrl = useCutoutImage(
+    gear?.imageUrl,
+    gear?.imageChroma ?? 'green_soft'
+  );
+  if (gear?.imageUrl) {
+    return (
+      <img
+        src={cutoutUrl ?? gear.imageUrl}
+        alt={gear.name}
+        referrerPolicy="no-referrer"
+        className={`${className} object-contain drop-shadow-[0_3px_6px_rgba(0,0,0,0.65)]`}
+      />
+    );
+  }
+  return <SlotGlyph slot={slot} equipped={gear} />;
+};
+
+function formatGearStatTag(gear: GearItem): string {
+  const parts: string[] = [];
+  if (gear.powerBonus > 0) parts.push(`P+${gear.powerBonus}`);
+  if (gear.curveBonus > 0) parts.push(`C+${gear.curveBonus}`);
+  if (gear.speedBonus > 0) parts.push(`S+${gear.speedBonus}`);
+  if (parts.length === 1) {
+    if (gear.powerBonus > 0) return `PWR +${gear.powerBonus}`;
+    if (gear.curveBonus > 0) return `CRV +${gear.curveBonus}`;
+    if (gear.speedBonus > 0) return `SPD +${gear.speedBonus}`;
+  }
+  return parts.join(' ') || 'BONUS +0';
+}
 
 const StatProgressBar: React.FC<{
   label: string;
@@ -178,7 +213,7 @@ export const EquipmentScreen: React.FC<EquipmentScreenProps> = ({
             }`}
           >
             {gear ? (
-              <SlotGlyph slot={slot} equipped={gear} />
+              <GearVisual slot={slot} gear={gear} className="w-10 h-10" />
             ) : (
               <span className="font-display font-bold text-[10px] text-slate-600">EMPTY</span>
             )}
@@ -189,14 +224,8 @@ export const EquipmentScreen: React.FC<EquipmentScreenProps> = ({
           <div className="text-[11px] font-bold text-white truncate">
             {gear ? gear.name : '未装備'}
           </div>
-          <div className="font-display text-[10px] font-bold text-slate-400 tabular-nums mt-0.5">
-            {gear
-              ? slot === 'armSupporter'
-                ? `PWR +${gear.powerBonus}`
-                : slot === 'glove'
-                ? `CRV +${gear.curveBonus}`
-                : `SPD +${gear.speedBonus}`
-              : '初期値 10'}
+          <div className="font-display text-[10px] font-bold text-slate-300 tabular-nums truncate mt-0.5">
+            {gear ? formatGearStatTag(gear) : '初期値 10'}
           </div>
         </div>
       </button>
@@ -329,7 +358,7 @@ export const EquipmentScreen: React.FC<EquipmentScreenProps> = ({
           <div className="space-y-2.5 pt-0.5">
             <StatProgressBar
               label="POWER"
-              subLabel="アームサポーター / ボール"
+              subLabel="アームサポーター / グローブ / ボール"
               value={stats.power}
               barColor="#EF4444"
               textColor="text-rose-300"
@@ -487,11 +516,14 @@ export const EquipmentScreen: React.FC<EquipmentScreenProps> = ({
                                 : 'bg-slate-950/75 border-slate-800 hover:border-slate-600'
                             }`}
                           >
-                            <div className="w-11 h-11 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center shrink-0">
-                              <SlotGlyph slot={slot} equipped={item} />
+                            <div className="w-11 h-11 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center shrink-0 overflow-hidden">
+                              <GearVisual slot={slot} gear={item} className="w-10 h-10" />
                             </div>
                             <span className="text-[11px] font-bold text-white leading-tight text-center line-clamp-2">
                               {item.name}
+                            </span>
+                            <span className={`font-display text-[9.5px] font-bold tabular-nums leading-none ${SLOT_META[slot].accentText}`}>
+                              {formatGearStatTag(item)}
                             </span>
                             {active && (
                               <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-sky-500 text-white flex items-center justify-center shadow">

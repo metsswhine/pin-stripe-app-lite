@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 export type ChromaMode =
   | 'blue'
   | 'blue_soft'
+  | 'blue_strong'
   | 'blue_clean_p2'
   | 'green'
   | 'green_soft'
@@ -136,6 +137,116 @@ function processBlueSoftBackground(data: Uint8ClampedArray, srcW: number, srcH: 
             data[idx4 + 3] = Math.round(Math.min(255, Math.max(40, (dist / 90) * 235)));
             data[idx4 + 2] = Math.min(b, maxRG + 18);
           }
+        }
+      }
+    }
+  }
+}
+
+function processBlueStrongBackground(data: Uint8ClampedArray, srcW: number, srcH: number): void {
+  const total = srcW * srcH;
+  const isBg = new Uint8Array(total);
+  const visited = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  let head = 0;
+  let tail = 0;
+
+  const matchesBlueBackdrop = (idx4: number): boolean => {
+    const r = data[idx4];
+    const g = data[idx4 + 1];
+    const b = data[idx4 + 2];
+    return (
+      (b > 52 && b > g + 12 && b > r + 36 && r < 110) ||
+      (b > 165 && b - r > 85 && b > g + 18)
+    );
+  };
+
+  const tryPush = (px: number, py: number) => {
+    const p = py * srcW + px;
+    if (visited[p]) return;
+    visited[p] = 1;
+    if (matchesBlueBackdrop(p * 4)) {
+      isBg[p] = 1;
+      queue[tail++] = p;
+    }
+  };
+
+  for (let x = 0; x < srcW; x++) {
+    tryPush(x, 0);
+    tryPush(x, srcH - 1);
+  }
+  for (let y = 1; y < srcH - 1; y++) {
+    tryPush(0, y);
+    tryPush(srcW - 1, y);
+  }
+
+  while (head < tail) {
+    const p = queue[head++];
+    const x = p % srcW;
+    const y = (p - x) / srcW;
+    if (x > 0) tryPush(x - 1, y);
+    if (x + 1 < srcW) tryPush(x + 1, y);
+    if (y > 0) tryPush(x, y - 1);
+    if (y + 1 < srcH) tryPush(x, y + 1);
+  }
+
+  // Clear enclosed vivid studio-blue holes (e.g. between bent arms and torso) without touching dark navy flag details
+  for (let p = 0; p < total; p++) {
+    if (isBg[p]) continue;
+    const idx4 = p * 4;
+    const r = data[idx4];
+    const g = data[idx4 + 1];
+    const b = data[idx4 + 2];
+    if (b - r > 125 && b - g > 40 && b > 155 && r < 40) {
+      isBg[p] = 1;
+    }
+  }
+
+  for (let y = 0; y < srcH; y++) {
+    for (let x = 0; x < srcW; x++) {
+      const p = y * srcW + x;
+      const idx4 = p * 4;
+      if (isBg[p]) {
+        data[idx4 + 3] = 0;
+        continue;
+      }
+
+      const touchesBg1 =
+        (x > 0 && isBg[p - 1]) ||
+        (x + 1 < srcW && isBg[p + 1]) ||
+        (y > 0 && isBg[p - srcW]) ||
+        (y + 1 < srcH && isBg[p + srcW]);
+
+      if (touchesBg1) {
+        const r = data[idx4];
+        const g = data[idx4 + 1];
+        const b = data[idx4 + 2];
+        const maxRG = Math.max(r, g);
+        const dom = b - maxRG;
+        if (dom > 14 && r < 155) {
+          data[idx4 + 3] = Math.round(Math.max(0, 255 * (1 - (dom - 12) / 34)));
+          data[idx4 + 2] = Math.min(b, maxRG + 4);
+        } else if (dom > 6 && r < 155) {
+          data[idx4 + 2] = Math.min(b, maxRG + 6);
+        }
+        continue;
+      }
+
+      const touchesBg2 =
+        (x > 1 && isBg[p - 2]) ||
+        (x + 2 < srcW && isBg[p + 2]) ||
+        (y > 1 && isBg[p - srcW * 2]) ||
+        (y + 2 < srcH && isBg[p + srcW * 2]);
+
+      if (touchesBg2) {
+        const r = data[idx4];
+        const g = data[idx4 + 1];
+        const b = data[idx4 + 2];
+        const maxRG = Math.max(r, g);
+        const dom = b - maxRG;
+        if (dom > 18 && r < 145) {
+          data[idx4 + 3] = Math.round(Math.max(110, 255 * (1 - (dom - 16) / 60)));
+          data[idx4 + 2] = Math.min(b, maxRG + 10);
         }
       }
     }
@@ -1289,6 +1400,7 @@ function processChromaCanvas(img: HTMLImageElement, mode: ChromaMode): CutoutAss
 
   if (
     mode === 'blue_soft' ||
+    mode === 'blue_strong' ||
     mode === 'green_soft' ||
     mode === 'green_soft_zoom2x' ||
     mode === 'olive_soft' ||
@@ -1296,6 +1408,8 @@ function processChromaCanvas(img: HTMLImageElement, mode: ChromaMode): CutoutAss
   ) {
     if (mode === 'blue_soft') {
       processBlueSoftBackground(data, srcW, srcH);
+    } else if (mode === 'blue_strong') {
+      processBlueStrongBackground(data, srcW, srcH);
     } else if (mode === 'green_soft' || mode === 'green_soft_zoom2x') {
       processGreenSoftBackground(data, srcW, srcH);
     } else if (mode === 'olive_soft') {
@@ -1503,6 +1617,8 @@ export function preloadPinCutouts(urls: string[], mode: ChromaMode): Promise<voi
 export function getCrestChromaMode(
   crestChroma?:
     | 'blue'
+    | 'blue_soft'
+    | 'blue_strong'
     | 'blue_clean_p2'
     | 'green'
     | 'green_soft'
@@ -1513,6 +1629,8 @@ export function getCrestChromaMode(
 ): ChromaMode | undefined {
   if (
     crestChroma === 'blue' ||
+    crestChroma === 'blue_soft' ||
+    crestChroma === 'blue_strong' ||
     crestChroma === 'blue_clean_p2' ||
     crestChroma === 'green' ||
     crestChroma === 'green_soft' ||

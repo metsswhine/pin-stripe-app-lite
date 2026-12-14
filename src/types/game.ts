@@ -82,6 +82,8 @@ export interface GearItem {
   curveBonus: number;
   speedBonus: number;
   accentColor: string;
+  imageUrl?: string;
+  imageChroma?: 'green' | 'green_soft' | 'blue' | 'blue_soft' | 'blue_strong';
 }
 
 export interface EquippedLoadout {
@@ -145,7 +147,7 @@ export interface PinProfile {
   role: string;
   stripeColor: string;
   imageUrl?: string;
-  imageChroma?: 'blue' | 'green' | 'blue_soft' | 'green_soft' | 'olive_soft' | 'navy_soft';
+  imageChroma?: 'blue' | 'green' | 'blue_soft' | 'blue_strong' | 'green_soft' | 'olive_soft' | 'navy_soft';
   size: Rank;      // SIZE: S(最大) 〜 F(最小)
   weight: Rank;    // WEIGHT: S(最重) 〜 F(最軽)
   stability: Rank; // STABILITY: S(最高安定・衝撃吸収) 〜 F(低安定・よく跳ねる)
@@ -186,6 +188,8 @@ export interface OpponentTeam {
   crestImage: string;
   crestChroma?:
     | 'blue'
+    | 'blue_soft'
+    | 'blue_strong'
     | 'blue_clean_p2'
     | 'green'
     | 'green_soft'
@@ -283,12 +287,18 @@ export type GamePhase =
 
 export interface ReplayCameraState {
   active: boolean;
-  mode?: 'hype' | 'comical';
+  mode?: 'hype' | 'comical' | 'pin_impact';
   zoom: number;
   focusX: number;
   focusY: number;
+  focusLiftScale?: number;
   shake: number;
   slowMo: boolean;
+  cutFlash?: number;
+  anchorX?: number;
+  anchorY?: number;
+  sideYaw?: number;
+  tiltRad?: number;
 }
 
 export interface SimPin {

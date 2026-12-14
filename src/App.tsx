@@ -213,8 +213,11 @@ export default function App() {
   );
 
   const [replayCamera, setReplayCamera] = useState<ReplayCameraState | null>(null);
-  const [replayMode, setReplayMode] = useState<'hype' | 'comical'>('hype');
+  const [replayMode, setReplayMode] = useState<'hype' | 'comical' | 'pin_impact'>('hype');
   const [replayKnockedLive, setReplayKnockedLive] = useState<number>(0);
+  const [replayTargetPin, setReplayTargetPin] = useState<{ number: number; name: string } | null>(
+    null
+  );
   const [replayShowBumper, setReplayShowBumper] = useState<boolean>(false);
   const [replayAttacker, setReplayAttacker] = useState<TeamSide>('PLAYER');
   const [canReplayLastShot, setCanReplayLastShot] = useState<boolean>(false);
@@ -277,6 +280,7 @@ export default function App() {
     }
     setReplayCamera(null);
     setReplayShowBumper(false);
+    setReplayTargetPin(null);
   }, []);
 
   const stopAnimLoop = useCallback(() => {
@@ -665,6 +669,255 @@ export default function App() {
         ? clamp(avgImpactY - 4, 28, 92)
         : 58;
 
+      const findPinImpactClip = () => {
+        if (knockedCount < 8) return null;
+        const finalKnockedIds = new Set(
+          finalFrame.pins.filter((p) => p.knocked).map((p) => p.profile.id)
+        );
+        if (finalKnockedIds.size === 0) return null;
+
+        let chosenIdx = -1;
+        let chosenPin: SimulationState['pins'][number] | null = null;
+
+        const pickClosest = (candidates: SimulationState['pins'], f: SimulationState) => {
+          let best = candidates[0];
+          let bestDist = Infinity;
+          for (const c of candidates) {
+            const d = Math.hypot(c.x - f.ball.x, c.y - f.ball.y);
+            if (d < bestDist) {
+              bestDist = d;
+              best = c;
+            }
+          }
+          return best;
+        };
+
+        // Pass 1: exact frame where the ball directly hits and knocks a pin
+        for (let i = 0; i < frames.length; i++) {
+          const f = frames[i];
+          const hits = f.pins.filter(
+            (p) => finalKnockedIds.has(p.profile.id) && f.pinsHitInShot.has(p.profile.id) && p.knocked
+          );
+          if (hits.length > 0) {
+            chosenIdx = i;
+            chosenPin = pickClosest(hits, f);
+            break;
+          }
+        }
+
+        // Pass 2: earliest frame of direct ball contact with a knocked pin
+        if (chosenIdx < 0 || !chosenPin) {
+          for (let i = 0; i < frames.length; i++) {
+            const f = frames[i];
+            const hits = f.pins.filter(
+              (p) => finalKnockedIds.has(p.profile.id) && f.pinsHitInShot.has(p.profile.id)
+            );
+            if (hits.length > 0) {
+              chosenIdx = i;
+              chosenPin = pickClosest(hits, f);
+              break;
+            }
+          }
+        }
+
+        // Pass 3: fallback to earliest knocked pin
+        if (chosenIdx < 0 || !chosenPin) {
+          for (let i = 0; i < frames.length; i++) {
+            const f = frames[i];
+            const hits = f.pins.filter((p) => finalKnockedIds.has(p.profile.id) && p.knocked);
+            if (hits.length > 0) {
+              chosenIdx = i;
+              chosenPin = pickClosest(hits, f);
+              break;
+            }
+          }
+        }
+
+        if (chosenIdx < 0 || !chosenPin) return null;
+
+        const hitElapsed = frames[chosenIdx].elapsed;
+        const clipStartElapsed = Math.max(frames[0].elapsed, hitElapsed - 0.09);
+        const clipEndElapsed = Math.min(finalFrame.elapsed, hitElapsed + 0.23);
+
+        let startIdx = chosenIdx;
+        while (startIdx > 0 && frames[startIdx - 1].elapsed >= clipStartElapsed) {
+          startIdx--;
+        }
+        startIdx = Math.min(startIdx, Math.max(0, chosenIdx - 4));
+
+        let endIdx = chosenIdx;
+        while (endIdx < frames.length - 1 && frames[endIdx + 1].elapsed <= clipEndElapsed) {
+          endIdx++;
+        }
+        endIdx = Math.max(endIdx, Math.min(frames.length - 1, chosenIdx + 6));
+
+        if (endIdx <= startIdx) return null;
+
+        return {
+          targetPinId: chosenPin.profile.id,
+          targetPinNumber: chosenPin.profile.number,
+          targetPinName: chosenPin.profile.name,
+          hitIdx: chosenIdx,
+          startIdx,
+          endIdx,
+          hitElapsed,
+          clipStartElapsed: frames[startIdx].elapsed,
+          clipEndElapsed: frames[endIdx].elapsed,
+        };
+      };
+
+      const pinImpactClip = !isComical ? findPinImpactClip() : null;
+
+      const interpolateSimFrame = (
+        a: SimulationState,
+        b: SimulationState,
+        t: number
+      ): SimulationState => {
+        if (t <= 0.001) return a;
+        if (t >= 0.999) return b;
+        const lerp = (v0: number, v1: number) => v0 + (v1 - v0) * t;
+        const ballX = lerp(a.ball.x, b.ball.x);
+        const ballY = lerp(a.ball.y, b.ball.y);
+        return {
+          ...a,
+          elapsed: lerp(a.elapsed, b.elapsed),
+          ball: {
+            ...a.ball,
+            x: ballX,
+            y: ballY,
+            vx: lerp(a.ball.vx, b.ball.vx),
+            vy: lerp(a.ball.vy, b.ball.vy),
+            rotation: lerp(a.ball.rotation, b.ball.rotation),
+            trail: a.ball.trail ? [...a.ball.trail, { x: ballX, y: ballY }] : a.ball.trail,
+          },
+          pins: a.pins.map((pa, idx) => {
+            const pb = b.pins[idx] ?? pa;
+            const becameKnocked = !pa.knocked && pb.knocked;
+            return {
+              ...pa,
+              x: lerp(pa.x, pb.x),
+              y: lerp(pa.y, pb.y),
+              vx: lerp(pa.vx, pb.vx),
+              vy: lerp(pa.vy, pb.vy),
+              knocked: becameKnocked ? t > 0.12 : pa.knocked || pb.knocked,
+              fallProgress: lerp(pa.fallProgress, pb.fallProgress),
+              fallAngle: becameKnocked ? pb.fallAngle : t < 0.5 ? pa.fallAngle : pb.fallAngle,
+              hitFlash: lerp(pa.hitFlash, pb.hitFlash),
+            };
+          }),
+          sparks: t < 0.5 ? a.sparks : b.sparks,
+        };
+      };
+
+      const startPinImpactAngle = (clip: NonNullable<typeof pinImpactClip>) => {
+        setReplayMode('pin_impact');
+        setReplayTargetPin({ number: clip.targetPinNumber, name: clip.targetPinName });
+        setReplayShowBumper(true);
+        soundFx.playReplayAngleCut();
+        if (replayBumperTimerRef.current !== null) {
+          window.clearTimeout(replayBumperTimerRef.current);
+        }
+        replayBumperTimerRef.current = window.setTimeout(() => {
+          setReplayShowBumper(false);
+        }, 340);
+
+        const impactFrame = frames[clip.hitIdx];
+        const impactPin =
+          impactFrame.pins.find((p) => p.profile.id === clip.targetPinId) ?? impactFrame.pins[0];
+        const anchorX = impactPin.x;
+        const anchorY = impactPin.y;
+        // Position side-line telephoto camera so the ball sweeps cleanly across screen into the pin
+        const sideSign = impactFrame.ball.x <= anchorX ? 1 : -1;
+        const sideYaw = sideSign * 1.36;
+        const tiltRad = sideSign * -0.052;
+
+        let simTime = clip.clipStartElapsed;
+        let frameCursor = clip.startIdx;
+        let cutFlash = 1.0;
+        let impactShake = 0;
+        let impactSfxPlayed = false;
+        let impactHold = 0;
+        let lastImpactTs = performance.now();
+
+        const pinImpactTick = (now: number) => {
+          const dt = Math.min(0.05, Math.max(0.008, (now - lastImpactTs) / 1000));
+          lastImpactTs = now;
+
+          cutFlash = Math.max(0, cutFlash - dt * 6.5);
+
+          const isPreApproach = simTime < clip.hitElapsed - 0.025;
+          const isImpactSlowMo =
+            simTime >= clip.hitElapsed - 0.025 && simTime <= clip.hitElapsed + 0.13;
+          const slowRate = isPreApproach ? 0.22 : isImpactSlowMo ? 0.075 : 0.15;
+
+          if (simTime < clip.clipEndElapsed) {
+            simTime = Math.min(clip.clipEndElapsed, simTime + dt * slowRate);
+          } else {
+            impactHold += dt;
+            if (impactHold >= 0.26) {
+              enterShotResult(attacker, knockedCount);
+              return;
+            }
+          }
+
+          while (frameCursor < clip.endIdx && frames[frameCursor + 1].elapsed <= simTime) {
+            frameCursor++;
+          }
+          const frameA = frames[frameCursor];
+          const frameB = frames[Math.min(clip.endIdx, frameCursor + 1)];
+          const span = Math.max(0.0001, frameB.elapsed - frameA.elapsed);
+          const alpha = frameB === frameA ? 0 : clamp((simTime - frameA.elapsed) / span, 0, 1);
+          const frame = interpolateSimFrame(frameA, frameB, alpha);
+
+          const targetPin =
+            frame.pins.find((p) => p.profile.id === clip.targetPinId) ?? frame.pins[0];
+
+          if (simTime >= clip.hitElapsed && !impactSfxPlayed) {
+            impactSfxPlayed = true;
+            impactShake = 0.85;
+            soundFx.playPinHit(0.95, false);
+            const replayBallId = frame.ball.profile.id;
+            if (replayBallId === 'energy' || replayBallId === 'blue' || replayBallId === 'weakblue') {
+              soundFx.playEnergyImpact(replayBallId === 'weakblue' ? 0.56 : 0.88);
+            }
+          } else {
+            impactShake = Math.max(0, impactShake - dt * 3.8);
+          }
+
+          const preWeight = clamp((clip.hitElapsed - simTime) / 0.09, 0, 1) * 0.18;
+          const focusX = targetPin.x + (frame.ball.x - targetPin.x) * preWeight;
+          const focusY = targetPin.y + (frame.ball.y - targetPin.y) * preWeight;
+          const totalProg = clamp(
+            (simTime - clip.clipStartElapsed) /
+              Math.max(0.01, clip.clipEndElapsed - clip.clipStartElapsed),
+            0,
+            1
+          );
+          const zoom = 1.08 + Math.sin(Math.min(1, totalProg * 1.15) * (Math.PI * 0.5)) * 0.18;
+
+          setSimState(frame);
+          setReplayCamera({
+            active: true,
+            mode: 'pin_impact',
+            zoom,
+            focusX,
+            focusY,
+            focusLiftScale: 10.5,
+            shake: impactShake,
+            slowMo: simTime >= clip.hitElapsed - 0.025 && simTime <= clip.hitElapsed + 0.18,
+            cutFlash,
+            anchorX,
+            anchorY,
+            sideYaw,
+            tiltRad,
+          });
+
+          replayRafRef.current = requestAnimationFrame(pinImpactTick);
+        };
+
+        replayRafRef.current = requestAnimationFrame(pinImpactTick);
+      };
+
       let cursor = 0;
       let prevKnocked = 0;
       let shakeVal = 0;
@@ -694,8 +947,13 @@ export default function App() {
           cursor = Math.min(frames.length - 1, cursor + (dt / 0.0166) * speedMultiplier);
         } else {
           holdElapsed += dt;
-          if (holdElapsed >= (isComical ? 0.24 : 0.42)) {
-            enterShotResult(attacker, knockedCount);
+          const endHoldTarget = isComical ? 0.24 : pinImpactClip ? 0.22 : 0.42;
+          if (holdElapsed >= endHoldTarget) {
+            if (pinImpactClip) {
+              startPinImpactAngle(pinImpactClip);
+            } else {
+              enterShotResult(attacker, knockedCount);
+            }
             return;
           }
         }
@@ -1600,6 +1858,83 @@ export default function App() {
                             <span className="font-display tracking-wide">
                               {replayAttacker === 'PLAYER' ? 'YOUR SHOT' : selectedOpponent.name}
                             </span>
+                          </div>
+                        </div>
+                      </>
+                    ) : replayMode === 'pin_impact' ? (
+                      <>
+                        {/* Angle 2 Soccer-Style Goal Close-Up Top Bug & Skip */}
+                        <div className="flex items-start justify-between gap-2 pt-1">
+                          <div className="inline-flex items-center gap-2 rounded-lg bg-slate-950/90 border border-amber-400/50 px-2.5 py-1.5 shadow-lg backdrop-blur-xs">
+                            <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shadow-[0_0_8px_#FBBF24]" />
+                            <div className="leading-none">
+                              <div className="font-display font-black text-[11px] tracking-[0.16em] text-white uppercase">
+                                IMPACT CAM · ANGLE 2
+                              </div>
+                              <div className="font-display font-bold text-[9px] tracking-widest text-amber-300 uppercase mt-0.5">
+                                SUPER SLOW-MO · SIDE CAM
+                              </div>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              soundFx.playTap();
+                              enterShotResult(replayAttacker, lastShotKnocked);
+                            }}
+                            className="pointer-events-auto min-h-[36px] px-3 rounded-lg bg-slate-950/85 hover:bg-slate-800 border border-white/20 text-xs font-bold text-white flex items-center gap-1 shadow-lg cursor-pointer"
+                          >
+                            <span>スキップ</span>
+                            <SkipForward className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        {/* Brief Angle-Cut Wipe (kept clear of center impact zone) */}
+                        {replayShowBumper && (
+                          <div className="mt-2 mb-auto flex items-center justify-center">
+                            <div className="animate-replay-bumper px-4 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 via-yellow-300 to-orange-500 border-2 border-white shadow-[0_0_24px_rgba(251,191,36,0.85)]">
+                              <span className="font-display font-black italic text-lg tracking-wider text-slate-950">
+                                ANGLE 2 · SIDE CAM
+                              </span>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Bottom TV Lower-Third Chyron for Target Pin */}
+                        <div className="pb-1">
+                          <div
+                            className={`rounded-xl border px-3.5 py-2 bg-slate-950/90 backdrop-blur-xs shadow-xl flex items-center justify-between gap-3 ${
+                              replayAttacker === 'PLAYER'
+                                ? 'border-sky-400/60'
+                                : 'border-rose-400/60'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div
+                                className={`w-1.5 h-8 rounded-full shrink-0 ${
+                                  replayAttacker === 'PLAYER' ? 'bg-sky-400' : 'bg-rose-500'
+                                }`}
+                              />
+                              <div className="min-w-0">
+                                <div className="font-display font-extrabold text-[10px] tracking-[0.18em] text-amber-300 uppercase">
+                                  DIRECT IMPACT · SIDE ANGLE
+                                </div>
+                                <div className="font-display font-black text-sm text-white truncate">
+                                  {replayTargetPin
+                                    ? `#${replayTargetPin.number} ${replayTargetPin.name}`
+                                    : replayAttacker === 'PLAYER'
+                                    ? 'MY TEAM'
+                                    : selectedOpponent.name}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="text-right shrink-0">
+                              <div className="inline-flex items-center rounded-md bg-amber-400/15 border border-amber-400/40 px-2 py-0.5 font-display font-black text-[10px] tracking-widest text-amber-300 uppercase">
+                                0.08x SLOW-MO
+                              </div>
+                            </div>
                           </div>
                         </div>
                       </>

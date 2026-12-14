@@ -173,6 +173,13 @@ export const MatchBroadcastIntro: React.FC<MatchBroadcastIntroProps> = ({
           .map((p) => p.imageUrl as string)
       )
     );
+    const blueStrongUrls = Array.from(
+      new Set(
+        allPins
+          .filter((p) => p.imageUrl && p.imageChroma === 'blue_strong')
+          .map((p) => p.imageUrl as string)
+      )
+    );
     const greenUrls = Array.from(
       new Set(
         allPins
@@ -203,6 +210,7 @@ export const MatchBroadcastIntro: React.FC<MatchBroadcastIntroProps> = ({
     );
     if (blueUrls.length > 0) preloadPinCutouts(blueUrls, 'blue').catch(() => {});
     if (blueSoftUrls.length > 0) preloadPinCutouts(blueSoftUrls, 'blue_soft').catch(() => {});
+    if (blueStrongUrls.length > 0) preloadPinCutouts(blueStrongUrls, 'blue_strong').catch(() => {});
     if (greenUrls.length > 0) preloadPinCutouts(greenUrls, 'green').catch(() => {});
     if (greenSoftUrls.length > 0) preloadPinCutouts(greenSoftUrls, 'green_soft').catch(() => {});
     if (oliveSoftUrls.length > 0) preloadPinCutouts(oliveSoftUrls, 'olive_soft').catch(() => {});

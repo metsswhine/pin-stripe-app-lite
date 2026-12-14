@@ -195,6 +195,9 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
     const blueSoftUrls = pins
       .filter((p) => p.imageUrl && p.imageChroma === 'blue_soft')
       .map((p) => p.imageUrl as string);
+    const blueStrongUrls = pins
+      .filter((p) => p.imageUrl && p.imageChroma === 'blue_strong')
+      .map((p) => p.imageUrl as string);
     const greenUrls = pins
       .filter((p) => p.imageUrl && p.imageChroma === 'green')
       .map((p) => p.imageUrl as string);
@@ -210,6 +213,7 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
     if (
       blueUrls.length === 0 &&
       blueSoftUrls.length === 0 &&
+      blueStrongUrls.length === 0 &&
       greenUrls.length === 0 &&
       greenSoftUrls.length === 0 &&
       oliveSoftUrls.length === 0 &&
@@ -222,6 +226,7 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
     Promise.all([
       blueUrls.length > 0 ? preloadPinCutouts(blueUrls, 'blue') : Promise.resolve(),
       blueSoftUrls.length > 0 ? preloadPinCutouts(blueSoftUrls, 'blue_soft') : Promise.resolve(),
+      blueStrongUrls.length > 0 ? preloadPinCutouts(blueStrongUrls, 'blue_strong') : Promise.resolve(),
       greenUrls.length > 0 ? preloadPinCutouts(greenUrls, 'green') : Promise.resolve(),
       greenSoftUrls.length > 0 ? preloadPinCutouts(greenSoftUrls, 'green_soft') : Promise.resolve(),
       oliveSoftUrls.length > 0 ? preloadPinCutouts(oliveSoftUrls, 'olive_soft') : Promise.resolve(),
@@ -317,11 +322,38 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
         return { cx: u * width, cy: vOrig * height };
       };
 
-      // Perspective projection matching all 4 stadium lane templates
+      const isPinImpactSideCam = Boolean(
+        curReplayCam?.active &&
+          curReplayCam.mode === 'pin_impact' &&
+          typeof curReplayCam.sideYaw === 'number'
+      );
+      const sideYaw = curReplayCam?.sideYaw ?? 1.36;
+      const sideAnchorX = curReplayCam?.anchorX ?? 0;
+      const sideAnchorY = curReplayCam?.anchorY ?? 58;
+      const sideHorizonY = height * 0.42;
+      const sideGroundY = height * 0.77;
+      const sidePxPerUnit = Math.min(width, height) * 0.0245;
+
+      // Perspective projection matching either the 4 front-on stadium templates or the Angle-2 side camera
       const project = (
         wx: number,
         wy: number
-      ): { sx: number; sy: number; scale: number; halfLanePx: number } => {
+      ): { sx: number; sy: number; scale: number; halfLanePx: number; cz: number } => {
+        if (isPinImpactSideCam) {
+          const dx = wx - sideAnchorX;
+          const dy = wy - sideAnchorY;
+          const cosY = Math.cos(sideYaw);
+          const sinY = Math.sin(sideYaw);
+          const cx = dx * cosY - dy * sinY;
+          const cz = dx * sinY + dy * cosY;
+          const depthDenom = Math.max(0.42, 1 + cz * 0.0115);
+          const depthScale = clamp(1 / depthDenom, 0.25, 2.25);
+          const sx = width * 0.5 + cx * sidePxPerUnit * depthScale;
+          const sy = sideHorizonY + (sideGroundY - sideHorizonY) * depthScale;
+          const halfLanePx = LANE_HALF_WIDTH * sidePxPerUnit * depthScale;
+          return { sx, sy, scale: depthScale, halfLanePx, cz };
+        }
+
         const t = clamp(wy / LANE_LENGTH, -0.15, 1.15);
         const depth = Math.pow(Math.max(0, t), 1.05);
         const vOrig = 0.33 + depth * (0.90 - 0.33);
@@ -331,7 +363,7 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
         const laneWRef = imgLayout ? imgLayout.drawW : width;
         const halfLanePx = uHalf * laneWRef;
         const scale = 0.44 + depth * 0.56;
-        return { sx: pt.cx, sy: pt.cy, scale, halfLanePx };
+        return { sx: pt.cx, sy: pt.cy, scale, halfLanePx, cz: wy };
       };
 
       const knockedInSim = curSim ? curSim.pins.filter((p) => p.knocked).length : 0;
@@ -351,8 +383,10 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
       // Apply TV Close-Up Replay camera zoom & tracking (plus live energy detonation shake)
       ctx.save();
       if (curReplayCam && curReplayCam.active && curReplayCam.zoom > 1) {
-        const z = clamp(curReplayCam.zoom, 1, 2.9);
+        const z = clamp(curReplayCam.zoom, 1, 5.2);
         const focusPt = project(curReplayCam.focusX, curReplayCam.focusY);
+        const liftScaleFactor = focusPt.halfLanePx / LANE_HALF_WIDTH;
+        const focusLiftPx = (curReplayCam.focusLiftScale ?? 0) * liftScaleFactor;
         const minCx = width / (2 * z);
         const maxCx = width - minCx;
         const minCy = height / (2 * z);
@@ -362,9 +396,12 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
         const shakeX = totalShake > 0 ? Math.sin(timeSec * 68) * 5.0 * totalShake : 0;
         const shakeY = totalShake > 0 ? Math.cos(timeSec * 56) * 4.0 * totalShake : 0;
         const camX = clamp(focusPt.sx, minCx, maxCx) + shakeX;
-        const camY = clamp(focusPt.sy, minCy, maxCy) + shakeY;
+        const camY = clamp(focusPt.sy - focusLiftPx, minCy, maxCy) + shakeY;
 
         ctx.translate(width * 0.5, height * 0.5);
+        if (curReplayCam.tiltRad) {
+          ctx.rotate(curReplayCam.tiltRad);
+        }
         ctx.scale(z, z);
         ctx.translate(-camX, -camY);
       } else if (energyBlastPeak > 0.25) {
@@ -375,8 +412,171 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
         );
       }
 
-      // 1. Stadium Background (Cropped Lane Image OR Fallback Gradient)
-      if (hasStageImg && stageImg && imgLayout) {
+      // 1. Stadium Background (Side-Angle Telephoto Backdrop vs Cropped Lane Image)
+      if (isPinImpactSideCam) {
+        // Full-bleed arena backdrop so camera tilt/shake never reveals bare edges
+        const skyGrad = ctx.createLinearGradient(0, -height * 0.2, 0, sideHorizonY + 40);
+        if (curStage.id === 'cyber_bowl') {
+          skyGrad.addColorStop(0, '#04091A');
+          skyGrad.addColorStop(0.65, '#0F172A');
+          skyGrad.addColorStop(1, '#164E63');
+        } else if (curStage.id === 'football_stadium') {
+          skyGrad.addColorStop(0, '#071318');
+          skyGrad.addColorStop(0.65, '#0F291E');
+          skyGrad.addColorStop(1, '#14532D');
+        } else if (curStage.id === 'sumo_dohyo') {
+          skyGrad.addColorStop(0, '#14080A');
+          skyGrad.addColorStop(0.65, '#2B1115');
+          skyGrad.addColorStop(1, '#451A03');
+        } else {
+          skyGrad.addColorStop(0, '#070B16');
+          skyGrad.addColorStop(0.65, '#171E31');
+          skyGrad.addColorStop(1, '#29201B');
+        }
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(-width, -height, width * 3, height * 3);
+
+        // Out-of-focus telephoto stadium crowd bokeh & floodlights
+        const bokehSpecs = [
+          { x: 0.14, y: 0.24, r: 22, c: '253, 224, 71' },
+          { x: 0.28, y: 0.19, r: 16, c: '255, 255, 255' },
+          { x: 0.44, y: 0.27, r: 26, c: curStage.crowdTheme === 'cyber' ? '34, 211, 238' : '251, 146, 60' },
+          { x: 0.62, y: 0.21, r: 19, c: '255, 255, 255' },
+          { x: 0.78, y: 0.25, r: 24, c: curStage.crowdTheme === 'cyber' ? '244, 114, 182' : '250, 204, 21' },
+          { x: 0.89, y: 0.31, r: 17, c: '148, 163, 184' },
+          { x: 0.21, y: 0.35, r: 13, c: curStage.crowdTheme === 'football' ? '74, 222, 128' : '56, 189, 248' },
+          { x: 0.54, y: 0.34, r: 15, c: '253, 224, 71' },
+        ];
+        for (let bi = 0; bi < bokehSpecs.length; bi++) {
+          const bk = bokehSpecs[bi];
+          const bx = bk.x * width;
+          const by = bk.y * height;
+          const pulse = 0.78 + 0.22 * Math.sin(timeSec * 3.2 + bi * 1.4);
+          const bg = ctx.createRadialGradient(bx, by, 0, bx, by, bk.r);
+          bg.addColorStop(0, `rgba(${bk.c}, ${0.32 * pulse})`);
+          bg.addColorStop(0.55, `rgba(${bk.c}, ${0.14 * pulse})`);
+          bg.addColorStop(1, `rgba(${bk.c}, 0)`);
+          ctx.fillStyle = bg;
+          ctx.beginPath();
+          ctx.arc(bx, by, bk.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Far-side lane edge perspective projection
+        const farSign = sideYaw >= 0 ? 1 : -1;
+        const farWallX = farSign * LANE_HALF_WIDTH;
+        const pFarFront = project(farWallX, 220);
+        const pFarBack = project(farWallX, 12);
+        const leftFar = pFarFront.sx <= pFarBack.sx ? pFarFront : pFarBack;
+        const rightFar = pFarFront.sx <= pFarBack.sx ? pFarBack : pFarFront;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(leftFar.sx - width * 0.8, leftFar.sy);
+        ctx.lineTo(leftFar.sx, leftFar.sy);
+        ctx.lineTo(rightFar.sx, rightFar.sy);
+        ctx.lineTo(rightFar.sx + width * 0.8, rightFar.sy);
+        ctx.lineTo(rightFar.sx + width * 0.8, height * 1.8);
+        ctx.lineTo(leftFar.sx - width * 0.8, height * 1.8);
+        ctx.closePath();
+
+        const floorGrad = ctx.createLinearGradient(0, sideHorizonY, 0, height * 1.15);
+        if (curStage.id === 'football_stadium') {
+          floorGrad.addColorStop(0, '#14532D');
+          floorGrad.addColorStop(0.45, '#166534');
+          floorGrad.addColorStop(1, '#052E16');
+        } else if (curStage.id === 'cyber_bowl') {
+          floorGrad.addColorStop(0, '#0F172A');
+          floorGrad.addColorStop(0.5, '#1E293B');
+          floorGrad.addColorStop(1, '#020617');
+        } else if (curStage.id === 'sumo_dohyo') {
+          floorGrad.addColorStop(0, '#92400E');
+          floorGrad.addColorStop(0.5, '#B45309');
+          floorGrad.addColorStop(1, '#451A03');
+        } else {
+          floorGrad.addColorStop(0, '#9A6B3B');
+          floorGrad.addColorStop(0.45, '#C88D55');
+          floorGrad.addColorStop(1, '#6B421B');
+        }
+        ctx.fillStyle = floorGrad;
+        ctx.fill();
+        ctx.clip();
+
+        // Perspective lane boards / yard stripes / cyber grid lines
+        const boardXs = [-36, -24, -12, 0, 12, 24, 36];
+        for (const bx of boardXs) {
+          const b0 = project(bx, 12);
+          const b1 = project(bx, 200);
+          ctx.strokeStyle =
+            curStage.id === 'cyber_bowl'
+              ? bx === 0
+                ? 'rgba(34, 211, 238, 0.45)'
+                : 'rgba(56, 189, 248, 0.16)'
+              : curStage.id === 'football_stadium'
+              ? bx === 0
+                ? 'rgba(255, 255, 255, 0.25)'
+                : 'rgba(134, 239, 172, 0.12)'
+              : bx === 0
+              ? 'rgba(255, 255, 255, 0.24)'
+              : 'rgba(69, 26, 3, 0.22)';
+          ctx.lineWidth = bx === 0 ? 2.4 : 1.3;
+          ctx.beginPath();
+          ctx.moveTo(b0.sx, b0.sy);
+          ctx.lineTo(b1.sx, b1.sy);
+          ctx.stroke();
+        }
+
+        // Cross-lane yard / foul-zone markers
+        for (let wy = 24; wy <= 160; wy += 22) {
+          const m0 = project(farWallX, wy);
+          const m1 = project(-farWallX * 0.5, wy);
+          ctx.strokeStyle =
+            curStage.id === 'cyber_bowl'
+              ? 'rgba(244, 114, 182, 0.18)'
+              : curStage.id === 'football_stadium'
+              ? 'rgba(255, 255, 255, 0.22)'
+              : 'rgba(255, 255, 255, 0.08)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(m0.sx, m0.sy);
+          ctx.lineTo(m1.sx, m1.sy);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Far gutter rail glow line separating lane deck from arena background
+        ctx.strokeStyle =
+          curStage.id === 'cyber_bowl'
+            ? 'rgba(34, 211, 238, 0.72)'
+            : curStage.id === 'football_stadium'
+            ? 'rgba(74, 222, 128, 0.6)'
+            : 'rgba(251, 191, 36, 0.45)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(leftFar.sx - width * 0.8, leftFar.sy);
+        ctx.lineTo(leftFar.sx, leftFar.sy);
+        ctx.lineTo(rightFar.sx, rightFar.sy);
+        ctx.lineTo(rightFar.sx + width * 0.8, rightFar.sy);
+        ctx.stroke();
+
+        // Dramatic overhead hero spotlight shining onto the target pin
+        const spotPt = project(sideAnchorX, sideAnchorY);
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        const coneGrad = ctx.createLinearGradient(spotPt.sx, sideHorizonY - 120, spotPt.sx, spotPt.sy + 20);
+        coneGrad.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
+        coneGrad.addColorStop(0.65, 'rgba(253, 224, 71, 0.08)');
+        coneGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = coneGrad;
+        ctx.beginPath();
+        ctx.moveTo(spotPt.sx - 28, sideHorizonY - 120);
+        ctx.lineTo(spotPt.sx + 28, sideHorizonY - 120);
+        ctx.lineTo(spotPt.sx + 110, spotPt.sy + 20);
+        ctx.lineTo(spotPt.sx - 110, spotPt.sy + 20);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else if (hasStageImg && stageImg && imgLayout) {
         ctx.drawImage(
           stageImg,
           0,
@@ -450,7 +650,7 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
       }
 
       // 1B. Live LED Jumbotron Overlay (replaces the green screen on Wood Classic & adds live telemetry)
-      if (curStage.hasGreenJumbotron) {
+      if (!isPinImpactSideCam && curStage.hasGreenJumbotron) {
         const jbTL = uvToCanvas(0.264, 0.171);
         const jbBR = uvToCanvas(0.736, 0.264);
         const jw = jbBR.cx - jbTL.cx;
@@ -499,7 +699,7 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
       }
 
       // 1C. Animated Cheering Crowd Props (Glowsticks / Pennants / Fans) + Camera Flashes
-      for (const slot of SPECTATOR_SLOTS) {
+      if (!isPinImpactSideCam) for (const slot of SPECTATOR_SLOTS) {
         for (const isLeft of [true, false]) {
           const u = isLeft ? slot.uLeft : slot.uRight;
           const pt = uvToCanvas(u, slot.v);
@@ -584,6 +784,7 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
       }
 
       // 1D. Sweeping Volumetric Spotlights from Upper Truss
+      if (!isPinImpactSideCam) {
       ctx.save();
       ctx.globalCompositeOperation = 'screen';
       for (let s = 0; s < 2; s++) {
@@ -610,6 +811,7 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
         ctx.fill();
       }
       ctx.restore();
+      }
 
       // 1E. Subtle Floating Arena Dust / Confetti / Cyber Sparks
       ctx.save();
@@ -630,19 +832,21 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
       ctx.restore();
 
       // 2. Subtle Defense Zone Indicator on Lane Deck
-      const deckTL = project(-LANE_HALF_WIDTH, 18);
-      const deckTR = project(LANE_HALF_WIDTH, 18);
-      const deckBR = project(LANE_HALF_WIDTH, 102);
-      const deckBL = project(-LANE_HALF_WIDTH, 102);
-      ctx.fillStyle =
-        curDefTeam === 'CPU' ? 'rgba(239, 68, 68, 0.06)' : 'rgba(59, 130, 246, 0.08)';
-      ctx.beginPath();
-      ctx.moveTo(deckTL.sx, deckTL.sy);
-      ctx.lineTo(deckTR.sx, deckTR.sy);
-      ctx.lineTo(deckBR.sx, deckBR.sy);
-      ctx.lineTo(deckBL.sx, deckBL.sy);
-      ctx.closePath();
-      ctx.fill();
+      if (!isPinImpactSideCam) {
+        const deckTL = project(-LANE_HALF_WIDTH, 18);
+        const deckTR = project(LANE_HALF_WIDTH, 18);
+        const deckBR = project(LANE_HALF_WIDTH, 102);
+        const deckBL = project(-LANE_HALF_WIDTH, 102);
+        ctx.fillStyle =
+          curDefTeam === 'CPU' ? 'rgba(239, 68, 68, 0.06)' : 'rgba(59, 130, 246, 0.08)';
+        ctx.beginPath();
+        ctx.moveTo(deckTL.sx, deckTL.sy);
+        ctx.lineTo(deckTR.sx, deckTR.sy);
+        ctx.lineTo(deckBR.sx, deckBR.sy);
+        ctx.lineTo(deckBL.sx, deckBL.sy);
+        ctx.closePath();
+        ctx.fill();
+      }
 
       // 3. Curved Parabolic Trajectory Guide
       const pull = pullRef.current;
@@ -736,12 +940,21 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
             };
           });
 
-      renderPins.sort((a, b) => a.y - b.y);
+      const ballX = curSim ? curSim.ball.x : curStartX;
+      const ballY = curSim ? curSim.ball.y : BALL_START_Y;
+      const ballSideProj = isPinImpactSideCam && ballY > -20 ? project(ballX, ballY) : null;
+
+      if (isPinImpactSideCam) {
+        renderPins.sort((a, b) => project(b.x, b.y).cz - project(a.x, a.y).cz);
+      } else {
+        renderPins.sort((a, b) => a.y - b.y);
+      }
 
       const newHitboxes: { pin: PinProfile; cx: number; cy: number; r: number }[] = [];
       const teamStripe = curDefTeam === 'CPU' ? '#DC2626' : '#2563EB';
+      const frontPinsAfterBall: typeof renderPins = [];
 
-      for (const pin of renderPins) {
+      const drawPinEntity = (pin: (typeof renderPins)[number]) => {
         const p = project(pin.x, pin.y);
         const scaleFactor = p.halfLanePx / LANE_HALF_WIDTH;
         const baseR = pin.radius * scaleFactor;
@@ -781,8 +994,16 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
 
         if (pin.knocked) {
           const tilt = pin.fallProgress * (Math.PI * 0.52);
-          const dirX = Math.cos(pin.fallAngle);
-          const spinKick = Math.sin(pin.fallAngle) * pin.fallProgress * 0.65;
+          const worldDirX = Math.cos(pin.fallAngle);
+          const worldDirY = Math.sin(pin.fallAngle);
+          const screenFallAngle = isPinImpactSideCam
+            ? Math.atan2(
+                worldDirX * Math.sin(sideYaw) + worldDirY * Math.cos(sideYaw),
+                worldDirX * Math.cos(sideYaw) - worldDirY * Math.sin(sideYaw)
+              )
+            : pin.fallAngle;
+          const dirX = Math.cos(screenFallAngle);
+          const spinKick = Math.sin(screenFallAngle) * pin.fallProgress * 0.65;
           ctx.rotate(dirX * tilt + spinKick);
           ctx.globalAlpha = (1 - pin.fallProgress * 0.32) * offLaneFade;
         } else if (pin.hitFlash > 0) {
@@ -843,6 +1064,14 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
         }
 
         ctx.restore();
+      };
+
+      for (const pin of renderPins) {
+        if (ballSideProj && project(pin.x, pin.y).cz < ballSideProj.cz) {
+          frontPinsAfterBall.push(pin);
+          continue;
+        }
+        drawPinEntity(pin);
       }
 
       pinHitboxesRef.current = newHitboxes;
@@ -1274,8 +1503,6 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
       }
 
       // 6. Ball Trail & 3D Ball Sprite / Gradient Sphere
-      const ballX = curSim ? curSim.ball.x : curStartX;
-      const ballY = curSim ? curSim.ball.y : BALL_START_Y;
       const activeBallProf = curSim ? curSim.ball.profile : equippedBall;
       const isCpuBall = Boolean(curSim && curDefTeam === 'PLAYER');
       const isGoldEnergy = activeBallProf.id === 'energy';
@@ -1779,6 +2006,10 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
         }
       }
 
+      for (const frontPin of frontPinsAfterBall) {
+        drawPinEntity(frontPin);
+      }
+
       ctx.restore(); // End world/replay camera transform
 
       // Brief flash overlay when energy beam detonates on pins
@@ -1793,20 +2024,28 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
         ctx.restore();
       }
 
-      // 7. Replay Post-Processing (Hype TV Broadcast vs Modest Comical Close-Up)
+      // 7. Replay Post-Processing (Hype TV Broadcast vs 1-Pin Impact Close-Up vs Comical)
       if (curReplayCam && curReplayCam.active) {
         const isComical = curReplayCam.mode === 'comical';
+        const isPinImpact = curReplayCam.mode === 'pin_impact';
 
         const vig = ctx.createRadialGradient(
           width * 0.5,
           height * 0.5,
-          width * (isComical ? 0.34 : 0.25),
+          width * (isComical ? 0.34 : isPinImpact ? 0.2 : 0.25),
           width * 0.5,
           height * 0.5,
-          Math.max(width, height) * 0.74
+          Math.max(width, height) * (isPinImpact ? 0.68 : 0.74)
         );
         vig.addColorStop(0, 'rgba(0,0,0,0)');
-        vig.addColorStop(1, isComical ? 'rgba(15,23,42,0.26)' : 'rgba(2,6,23,0.46)');
+        vig.addColorStop(
+          1,
+          isComical
+            ? 'rgba(15,23,42,0.26)'
+            : isPinImpact
+            ? 'rgba(2,6,23,0.58)'
+            : 'rgba(2,6,23,0.46)'
+        );
         ctx.fillStyle = vig;
         ctx.fillRect(0, 0, width, height);
 
@@ -1820,11 +2059,16 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
           // Dramatic edge speed lines during slow-mo impact
           if (curReplayCam.slowMo) {
             ctx.save();
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
-            ctx.lineWidth = 1.4;
-            for (let i = 0; i < 12; i++) {
-              const ang = (i / 12) * Math.PI * 2 + timeSec * 0.4;
-              const rInner = Math.min(width, height) * (0.42 + ((i * 7) % 5) * 0.03);
+            ctx.strokeStyle = isPinImpact
+              ? 'rgba(253, 224, 71, 0.24)'
+              : 'rgba(255, 255, 255, 0.16)';
+            ctx.lineWidth = isPinImpact ? 1.8 : 1.4;
+            const lineCount = isPinImpact ? 16 : 12;
+            for (let i = 0; i < lineCount; i++) {
+              const ang = (i / lineCount) * Math.PI * 2 + timeSec * 0.4;
+              const rInner =
+                Math.min(width, height) *
+                ((isPinImpact ? 0.36 : 0.42) + ((i * 7) % 5) * 0.03);
               const rOuter = Math.max(width, height) * 0.78;
               ctx.beginPath();
               ctx.moveTo(width * 0.5 + Math.cos(ang) * rInner, height * 0.5 + Math.sin(ang) * rInner);
@@ -1835,10 +2079,17 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
           }
 
           // Cinematic letterbox bars
-          const barH = Math.round(height * 0.055);
-          ctx.fillStyle = 'rgba(2, 6, 23, 0.88)';
+          const barH = Math.round(height * (isPinImpact ? 0.068 : 0.055));
+          ctx.fillStyle = 'rgba(2, 6, 23, 0.9)';
           ctx.fillRect(0, 0, width, barH);
           ctx.fillRect(0, height - barH, width, barH);
+        }
+
+        if (curReplayCam.cutFlash && curReplayCam.cutFlash > 0.01) {
+          ctx.save();
+          ctx.fillStyle = `rgba(255, 255, 255, ${clamp(curReplayCam.cutFlash * 0.62, 0, 0.62)})`;
+          ctx.fillRect(0, 0, width, height);
+          ctx.restore();
         }
       }
 

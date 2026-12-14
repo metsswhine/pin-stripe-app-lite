@@ -46,6 +46,10 @@ export const GERMANY_TEAM_IMAGE = '/assets/aistudio/____dbaa7837.jpg';
 export const KNIGHTS_TEAM_IMAGE = '/assets/aistudio/___5330ae87.jpg';
 export const SAMURAI_TEAM_IMAGE = '/assets/aistudio/__041d0c2a.jpg';
 export const BRONZE_TEAM_IMAGE = '/assets/aistudio/______bce33fe4.jpg';
+export const KOREA_TEAM_IMAGE = '/assets/aistudio/korea.jpg';
+export const FRANCE_TEAM_IMAGE = '/assets/aistudio/france.jpg';
+export const BUNNY_TEAM_IMAGE = '/assets/aistudio/バニーガール.jpg';
+export const PIRATES_TEAM_IMAGE = '/assets/aistudio/pirates.jpg';
 export const FORMATION_WHITE_DISC_IMAGE =
   '/assets/aistudio/Blue_background_with_white_disc_6a66a42a_82743f58.jpg';
 
@@ -304,6 +308,58 @@ export const BRONZE_PIN_IMAGES: string[] = [
   '/assets/aistudio/bro08_767d8156.jpg',
   '/assets/aistudio/bro09_8cab6c15.jpg',
   '/assets/aistudio/bro10_2ecb2bf2.jpg',
+];
+
+export const KOREA_PIN_IMAGES: string[] = [
+  '/assets/aistudio/kor01.jpg',
+  '/assets/aistudio/kor02.jpg',
+  '/assets/aistudio/kor03.jpg',
+  '/assets/aistudio/kor04.jpg',
+  '/assets/aistudio/kor05.jpg',
+  '/assets/aistudio/kor06.jpg',
+  '/assets/aistudio/kor07.jpg',
+  '/assets/aistudio/kor08.jpg',
+  '/assets/aistudio/kor09.jpg',
+  '/assets/aistudio/kor10.jpg',
+];
+
+export const FRANCE_PIN_IMAGES: string[] = [
+  '/assets/aistudio/fra01.jpg',
+  '/assets/aistudio/fra02.jpg',
+  '/assets/aistudio/fra03.jpg',
+  '/assets/aistudio/fra04.jpg',
+  '/assets/aistudio/fra05.jpg',
+  '/assets/aistudio/fra06.jpg',
+  '/assets/aistudio/fra07.jpg',
+  '/assets/aistudio/fra08.jpg',
+  '/assets/aistudio/fra09.jpg',
+  '/assets/aistudio/fra10.jpg',
+];
+
+export const BUNNY_PIN_IMAGES: string[] = [
+  '/assets/aistudio/bani01.jpg',
+  '/assets/aistudio/bani02.jpg',
+  '/assets/aistudio/bani03.jpg',
+  '/assets/aistudio/bani04.jpg',
+  '/assets/aistudio/bani05.jpg',
+  '/assets/aistudio/bani06.jpg',
+  '/assets/aistudio/bani07.jpg',
+  '/assets/aistudio/bani08.jpg',
+  '/assets/aistudio/bani09.jpg',
+  '/assets/aistudio/bani10.jpg',
+];
+
+export const PIRATES_PIN_IMAGES: string[] = [
+  '/assets/aistudio/pi01.jpg',
+  '/assets/aistudio/pi02.jpg',
+  '/assets/aistudio/pi03.jpg',
+  '/assets/aistudio/pi04.jpg',
+  '/assets/aistudio/pi05.jpg',
+  '/assets/aistudio/pi06.jpg',
+  '/assets/aistudio/pi07.jpg',
+  '/assets/aistudio/pi08.jpg',
+  '/assets/aistudio/pi09.jpg',
+  '/assets/aistudio/pi10.jpg',
 ];
 
 export const RANK_ORDER: Rank[] = ['S', 'A', 'B', 'C', 'D', 'E', 'F'];
@@ -878,7 +934,7 @@ export const PLAYER_PINS: PinProfile[] = [
   { id: 'p10', number: 10, name: 'Billy', role: 'Captain', stripeColor: '#0F172A', imageUrl: PIN_SPRITE_IMAGES[9], size: 'B', weight: 'A', stability: 'S' },
 ];
 
-// Rival Teams ordered: #1 THE PIN (特別) -> #2-#8 Lower (下位) -> #9-#17 Mid (中位) -> #18-#21 Upper (上位), #22-#30 Blank
+// Rival Teams ordered: #1 THE PIN (特別) -> #2-#10 Lower (下位) -> #11-#19 Mid (中位) -> #20-#25 Upper (上位), #26-#30 Blank
 export const RIVAL_TEAMS: OpponentTeam[] = [
   {
     id: 'the_pin',
@@ -1129,8 +1185,70 @@ export const RIVAL_TEAMS: OpponentTeam[] = [
     ],
   },
   {
-    id: 'bananas_united',
+    id: 'korea_nationals',
     slotNumber: 9,
+    tier: '下位',
+    name: 'KOREA TAEGEUK',
+    country: 'KOREA',
+    city: 'SEOUL ARENA',
+    styleTag: '情熱＆全力ファイト！韓国ピン代表',
+    crestImage: KOREA_TEAM_IMAGE,
+    crestChroma: 'blue_strong',
+    accentColor: '#E11D48',
+    mapX: 81,
+    mapY: 41,
+    attackRating: 4,
+    defenseRating: 4,
+    curveRating: 3,
+    preferredPresets: [0, 4, 1],
+    preferredBalls: ['kor'],
+    pins: [
+      { id: 'kr1', number: 1, name: 'Minho Cheer', role: 'Hype Skipper', stripeColor: '#E11D48', imageUrl: KOREA_PIN_IMAGES[0], imageChroma: 'blue_strong', size: 'C', weight: 'C', stability: 'D' },
+      { id: 'kr2', number: 2, name: 'Jisoo Wink', role: 'Idol Striker', stripeColor: '#2563EB', imageUrl: KOREA_PIN_IMAGES[1], imageChroma: 'blue_strong', size: 'D', weight: 'E', stability: 'E' },
+      { id: 'kr3', number: 3, name: 'Hyun Grit', role: 'Kimchi Guard', stripeColor: '#DC2626', imageUrl: KOREA_PIN_IMAGES[2], imageChroma: 'blue_strong', size: 'C', weight: 'D', stability: 'D' },
+      { id: 'kr4', number: 4, name: 'Taemin Laugh', role: 'Mood Maker', stripeColor: '#1D4ED8', imageUrl: KOREA_PIN_IMAGES[3], imageChroma: 'blue_strong', size: 'D', weight: 'E', stability: 'E' },
+      { id: 'kr5', number: 5, name: 'Seojun Shy', role: 'Sweat Anchor', stripeColor: '#BE123C', imageUrl: KOREA_PIN_IMAGES[4], imageChroma: 'blue_strong', size: 'C', weight: 'D', stability: 'D' },
+      { id: 'kr6', number: 6, name: 'Dongho Roar', role: 'Busan Brawler', stripeColor: '#1E40AF', imageUrl: KOREA_PIN_IMAGES[5], imageChroma: 'blue_strong', size: 'C', weight: 'C', stability: 'D' },
+      { id: 'kr7', number: 7, name: 'Yuna Spark', role: 'Hanok Wing', stripeColor: '#F43F5E', imageUrl: KOREA_PIN_IMAGES[6], imageChroma: 'blue_strong', size: 'E', weight: 'E', stability: 'F' },
+      { id: 'kr8', number: 8, name: 'Junho Panic', role: 'Nervous Rookie', stripeColor: '#3B82F6', imageUrl: KOREA_PIN_IMAGES[7], imageChroma: 'blue_strong', size: 'D', weight: 'F', stability: 'F' },
+      { id: 'kr9', number: 9, name: 'Kibum Flex', role: 'Taekwondo Pin', stripeColor: '#9F1239', imageUrl: KOREA_PIN_IMAGES[8], imageChroma: 'blue_strong', size: 'C', weight: 'C', stability: 'C' },
+      { id: 'kr10', number: 10, name: 'Woojin Sigh', role: 'Bench Captain', stripeColor: '#E11D48', imageUrl: KOREA_PIN_IMAGES[9], imageChroma: 'blue_strong', size: 'D', weight: 'D', stability: 'D' },
+    ],
+  },
+  {
+    id: 'france_nationals',
+    slotNumber: 10,
+    tier: '下位',
+    name: 'TEAM FRANCE',
+    country: 'FRANCE',
+    city: 'MARSEILLE BAY',
+    styleTag: 'トリコロール陽気応援団！フランス代表',
+    crestImage: FRANCE_TEAM_IMAGE,
+    crestChroma: 'green_soft',
+    accentColor: '#2563EB',
+    mapX: 47,
+    mapY: 33,
+    attackRating: 4,
+    defenseRating: 3,
+    curveRating: 4,
+    preferredPresets: [0, 1, 4],
+    preferredBalls: ['fra'],
+    pins: [
+      { id: 'fn1', number: 1, name: 'Pierre Baguette', role: 'Beret Skipper', stripeColor: '#2563EB', imageUrl: FRANCE_PIN_IMAGES[0], imageChroma: 'green_soft', size: 'C', weight: 'C', stability: 'D' },
+      { id: 'fn2', number: 2, name: 'Lucas Laugh', role: 'Champs Wing', stripeColor: '#DC2626', imageUrl: FRANCE_PIN_IMAGES[1], imageChroma: 'green_soft', size: 'D', weight: 'E', stability: 'E' },
+      { id: 'fn3', number: 3, name: 'Hugo Cheer', role: 'Riviera Guard', stripeColor: '#1D4ED8', imageUrl: FRANCE_PIN_IMAGES[2], imageChroma: 'green_soft', size: 'C', weight: 'D', stability: 'E' },
+      { id: 'fn4', number: 4, name: 'Theo Wink', role: 'Cafe Striker', stripeColor: '#EF4444', imageUrl: FRANCE_PIN_IMAGES[3], imageChroma: 'green_soft', size: 'D', weight: 'D', stability: 'D' },
+      { id: 'fn5', number: 5, name: 'Marcel Flag', role: 'Tricolor Ace', stripeColor: '#2563EB', imageUrl: FRANCE_PIN_IMAGES[4], imageChroma: 'green_soft', size: 'C', weight: 'C', stability: 'D' },
+      { id: 'fn6', number: 6, name: 'Remi Gasp', role: 'Seine Sweeper', stripeColor: '#B91C1C', imageUrl: FRANCE_PIN_IMAGES[5], imageChroma: 'green_soft', size: 'D', weight: 'E', stability: 'F' },
+      { id: 'fn7', number: 7, name: 'Henri Grin', role: 'Bistro Anchor', stripeColor: '#1E40AF', imageUrl: FRANCE_PIN_IMAGES[6], imageChroma: 'green_soft', size: 'C', weight: 'C', stability: 'C' },
+      { id: 'fn8', number: 8, name: 'Jules Dance', role: 'Montmartre Kid', stripeColor: '#3B82F6', imageUrl: FRANCE_PIN_IMAGES[7], imageChroma: 'green_soft', size: 'E', weight: 'F', stability: 'F' },
+      { id: 'fn9', number: 9, name: 'Antoine Shrug', role: 'Loire Rookie', stripeColor: '#DC2626', imageUrl: FRANCE_PIN_IMAGES[8], imageChroma: 'green_soft', size: 'D', weight: 'E', stability: 'E' },
+      { id: 'fn10', number: 10, name: 'Louis Medal', role: 'Gold Captain', stripeColor: '#EAB308', imageUrl: FRANCE_PIN_IMAGES[9], imageChroma: 'green_soft', size: 'C', weight: 'C', stability: 'D' },
+    ],
+  },
+  {
+    id: 'bananas_united',
+    slotNumber: 11,
     tier: '中位',
     name: 'BANANAS UNITED',
     country: 'ECUADOR',
@@ -1161,7 +1279,7 @@ export const RIVAL_TEAMS: OpponentTeam[] = [
   },
   {
     id: 'veggie_harvest_fc',
-    slotNumber: 10,
+    slotNumber: 12,
     tier: '中位',
     name: 'VEGGIE HARVEST FC',
     country: 'NETHERLANDS',
@@ -1192,7 +1310,7 @@ export const RIVAL_TEAMS: OpponentTeam[] = [
   },
   {
     id: 'no_entry_cones',
-    slotNumber: 11,
+    slotNumber: 13,
     tier: '中位',
     name: 'NO ENTRY CONES',
     country: 'UK',
@@ -1223,7 +1341,7 @@ export const RIVAL_TEAMS: OpponentTeam[] = [
   },
   {
     id: 'recycle_cans_fc',
-    slotNumber: 12,
+    slotNumber: 14,
     tier: '中位',
     name: 'RECYCLE CANS FC',
     country: 'GERMANY',
@@ -1254,7 +1372,7 @@ export const RIVAL_TEAMS: OpponentTeam[] = [
   },
   {
     id: 'skull_and_bones_fc',
-    slotNumber: 13,
+    slotNumber: 15,
     tier: '中位',
     name: 'SKULL & BONES FC',
     country: 'EGYPT',
@@ -1285,7 +1403,7 @@ export const RIVAL_TEAMS: OpponentTeam[] = [
   },
   {
     id: 'prickly_cactus_fc',
-    slotNumber: 14,
+    slotNumber: 16,
     tier: '中位',
     name: 'PRICKLY CACTUS FC',
     country: 'MEXICO',
@@ -1316,7 +1434,7 @@ export const RIVAL_TEAMS: OpponentTeam[] = [
   },
   {
     id: 'marching_ants_fc',
-    slotNumber: 15,
+    slotNumber: 17,
     tier: '中位',
     name: 'MARCHING ANTS FC',
     country: 'AUSTRALIA',
@@ -1347,7 +1465,7 @@ export const RIVAL_TEAMS: OpponentTeam[] = [
   },
   {
     id: 'la_baguette_fc',
-    slotNumber: 16,
+    slotNumber: 18,
     tier: '中位',
     name: 'LA BAGUETTE FC',
     country: 'FRANCE',
@@ -1378,7 +1496,7 @@ export const RIVAL_TEAMS: OpponentTeam[] = [
   },
   {
     id: 'starlight_idols',
-    slotNumber: 17,
+    slotNumber: 19,
     tier: '中位',
     name: 'STARLIGHT IDOLS',
     country: 'JAPAN',
@@ -1409,7 +1527,7 @@ export const RIVAL_TEAMS: OpponentTeam[] = [
   },
   {
     id: 'cyber_droid_x',
-    slotNumber: 18,
+    slotNumber: 20,
     tier: '上位',
     name: 'CYBER DROID X',
     country: 'JAPAN',
@@ -1439,8 +1557,70 @@ export const RIVAL_TEAMS: OpponentTeam[] = [
     ],
   },
   {
+    id: 'bunny_girls',
+    slotNumber: 21,
+    tier: '上位',
+    name: 'BUNNY GIRLS',
+    country: 'USA',
+    city: 'VEGAS LOUNGE',
+    styleTag: '上位軍団・魅惑の超速カーブ＆華麗ステップ',
+    crestImage: BUNNY_TEAM_IMAGE,
+    crestChroma: 'green_clean_k2',
+    accentColor: '#EC4899',
+    mapX: 21,
+    mapY: 42,
+    attackRating: 8,
+    defenseRating: 8,
+    curveRating: 10,
+    preferredPresets: [1, 2, 4],
+    preferredBalls: ['bani'],
+    pins: [
+      { id: 'bn_g1', number: 1, name: 'Velvet Chloe', role: 'Lounge Ace', stripeColor: '#EC4899', imageUrl: BUNNY_PIN_IMAGES[0], imageChroma: 'green', size: 'B', weight: 'A', stability: 'S' },
+      { id: 'bn_g2', number: 2, name: 'Noir Scarlett', role: 'Spin Queen', stripeColor: '#DB2777', imageUrl: BUNNY_PIN_IMAGES[1], imageChroma: 'green', size: 'B', weight: 'B', stability: 'A' },
+      { id: 'bn_g3', number: 3, name: 'Satin Tiffany', role: 'Showgirl Wing', stripeColor: '#F472B6', imageUrl: BUNNY_PIN_IMAGES[2], imageChroma: 'green', size: 'C', weight: 'A', stability: 'A' },
+      { id: 'bn_g4', number: 4, name: 'Diamond Vera', role: 'VIP Dealer', stripeColor: '#A855F7', imageUrl: BUNNY_PIN_IMAGES[3], imageChroma: 'green', size: 'A', weight: 'A', stability: 'S' },
+      { id: 'bn_g5', number: 5, name: 'Mina Mirage', role: 'Ear Teaser', stripeColor: '#EC4899', imageUrl: BUNNY_PIN_IMAGES[4], imageChroma: 'green', size: 'B', weight: 'B', stability: 'A' },
+      { id: 'bn_g6', number: 6, name: 'Crystal Jade', role: 'Roulette Guard', stripeColor: '#9333EA', imageUrl: BUNNY_PIN_IMAGES[5], imageChroma: 'green', size: 'B', weight: 'A', stability: 'A' },
+      { id: 'bn_g7', number: 7, name: 'Luxe Naomi', role: 'High Roller', stripeColor: '#BE185D', imageUrl: BUNNY_PIN_IMAGES[6], imageChroma: 'green', size: 'A', weight: 'S', stability: 'A' },
+      { id: 'bn_g8', number: 8, name: 'Onyx Reina', role: 'Heel Striker', stripeColor: '#831843', imageUrl: BUNNY_PIN_IMAGES[7], imageChroma: 'green', size: 'B', weight: 'A', stability: 'S' },
+      { id: 'bn_g9', number: 9, name: 'Amber Celine', role: 'Stage Diva', stripeColor: '#F43F5E', imageUrl: BUNNY_PIN_IMAGES[8], imageChroma: 'green', size: 'C', weight: 'B', stability: 'A' },
+      { id: 'bn_g10', number: 10, name: 'Braid Roxie', role: 'Club Captain', stripeColor: '#1E293B', imageUrl: BUNNY_PIN_IMAGES[9], imageChroma: 'green', size: 'A', weight: 'A', stability: 'S' },
+    ],
+  },
+  {
+    id: 'crimson_pirates',
+    slotNumber: 22,
+    tier: '上位',
+    name: 'CRIMSON PIRATES',
+    country: 'CARIBBEAN',
+    city: 'TORTUGA PORT',
+    styleTag: '上位軍団・錨と鋼鉄が炸裂する荒くれ海賊団',
+    crestImage: PIRATES_TEAM_IMAGE,
+    crestChroma: 'green_clean_k2',
+    accentColor: '#B45309',
+    mapX: 29,
+    mapY: 51,
+    attackRating: 10,
+    defenseRating: 9,
+    curveRating: 7,
+    preferredPresets: [3, 0, 2],
+    preferredBalls: ['tekyu', 'skul', 'heavy'],
+    pins: [
+      { id: 'pr1', number: 1, name: 'Captain Cutlass', role: 'Claw Skipper', stripeColor: '#B45309', imageUrl: PIRATES_PIN_IMAGES[0], imageChroma: 'green', size: 'A', weight: 'S', stability: 'S' },
+      { id: 'pr2', number: 2, name: 'Iron Morgan', role: 'Deck Brawler', stripeColor: '#92400E', imageUrl: PIRATES_PIN_IMAGES[1], imageChroma: 'green', size: 'A', weight: 'S', stability: 'A' },
+      { id: 'pr3', number: 3, name: 'Blackbeard Vane', role: 'Cannon Guard', stripeColor: '#78350F', imageUrl: PIRATES_PIN_IMAGES[2], imageChroma: 'green', size: 'S', weight: 'S', stability: 'A' },
+      { id: 'pr4', number: 4, name: 'Corsair Rackham', role: 'Sabre Striker', stripeColor: '#DC2626', imageUrl: PIRATES_PIN_IMAGES[3], imageChroma: 'green', size: 'B', weight: 'A', stability: 'A' },
+      { id: 'pr5', number: 5, name: 'Bosun Flint', role: 'Mast Climber', stripeColor: '#475569', imageUrl: PIRATES_PIN_IMAGES[4], imageChroma: 'green', size: 'B', weight: 'A', stability: 'S' },
+      { id: 'pr6', number: 6, name: 'Anchor Teach', role: 'Chain Crusher', stripeColor: '#451A03', imageUrl: PIRATES_PIN_IMAGES[5], imageChroma: 'green', size: 'S', weight: 'S', stability: 'S' },
+      { id: 'pr7', number: 7, name: 'Buccaneer Kidd', role: 'Powder Keg', stripeColor: '#B91C1C', imageUrl: PIRATES_PIN_IMAGES[6], imageChroma: 'green', size: 'A', weight: 'A', stability: 'A' },
+      { id: 'pr8', number: 8, name: 'Galleon Drake', role: 'Helm Wall', stripeColor: '#334155', imageUrl: PIRATES_PIN_IMAGES[7], imageChroma: 'green', size: 'A', weight: 'S', stability: 'A' },
+      { id: 'pr9', number: 9, name: 'Kraken Silver', role: 'Harpoon Ace', stripeColor: '#0F172A', imageUrl: PIRATES_PIN_IMAGES[8], imageChroma: 'green', size: 'B', weight: 'A', stability: 'S' },
+      { id: 'pr10', number: 10, name: 'Harpoon Bellamy', role: 'Armored Mate', stripeColor: '#7F1D1D', imageUrl: PIRATES_PIN_IMAGES[9], imageChroma: 'green', size: 'A', weight: 'S', stability: 'S' },
+    ],
+  },
+  {
     id: 'iron_crusaders',
-    slotNumber: 19,
+    slotNumber: 23,
     tier: '上位',
     name: 'IRON CRUSADERS',
     country: 'ENGLAND',
@@ -1471,7 +1651,7 @@ export const RIVAL_TEAMS: OpponentTeam[] = [
   },
   {
     id: 'shogun_samurai',
-    slotNumber: 20,
+    slotNumber: 24,
     tier: '上位',
     name: 'SHOGUN SAMURAI',
     country: 'JAPAN',
@@ -1502,7 +1682,7 @@ export const RIVAL_TEAMS: OpponentTeam[] = [
   },
   {
     id: 'bronze_titans',
-    slotNumber: 21,
+    slotNumber: 25,
     tier: '上位',
     name: 'BRONZE TITANS',
     country: 'GREECE',
