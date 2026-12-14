@@ -295,7 +295,7 @@ export default function App() {
     return () => stopAnimLoop();
   }, [stopAnimLoop]);
 
-  // Live 3-minute Heart Regeneration Timer
+  // Live 5-minute Heart Regeneration Timer
   useEffect(() => {
     const syncHearts = () => {
       const now = Date.now();

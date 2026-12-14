@@ -13,7 +13,7 @@ import {
 import { getBallById } from './pins';
 
 export const MAX_HEARTS = 7;
-export const HEART_REGEN_MS = 3 * 60 * 1000; // 3 minutes per 1 heart
+export const HEART_REGEN_MS = 5 * 60 * 1000; // 5 minutes per 1 heart
 export const RUBY_HEART_REFILL_COST = 10;
 
 const LOADOUT_STORAGE_KEY = 'pin_strike_loadout_v1';
@@ -58,15 +58,15 @@ export const GEAR_CATALOG: GearItem[] = [
     accentColor: '#F59E0B',
   },
 
-  // Gloves (POWER +5..+40, Banana also CURVE +30)
+  // Gloves (CURVE +5..+40; Banana CURVE +40 only, Steel also POWER +10, Dino also POWER +15)
   {
     id: 'glove_ragged',
     slot: 'glove',
     name: 'ボロいグローブ',
-    description: '擦り切れた入門グローブ。わずかにパワーを底上げする。',
+    description: '擦り切れた入門グローブ。わずかにカーブ性能を底上げする。',
     rarity: 'COMMON',
-    powerBonus: 5,
-    curveBonus: 0,
+    powerBonus: 0,
+    curveBonus: 5,
     speedBonus: 0,
     accentColor: '#78716C',
     imageUrl: '/assets/aistudio/ボロいグローブ.jpg',
@@ -76,10 +76,10 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'glove_cloth',
     slot: 'glove',
     name: '布のグローブ',
-    description: '軽くて扱いやすい布製グローブ。基本パワーが安定する。',
+    description: '軽くて扱いやすい布製グローブ。基本のカーブ回転が安定する。',
     rarity: 'COMMON',
-    powerBonus: 8,
-    curveBonus: 0,
+    powerBonus: 0,
+    curveBonus: 8,
     speedBonus: 0,
     accentColor: '#94A3B8',
     imageUrl: '/assets/aistudio/布のグローブ.jpg',
@@ -89,10 +89,10 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'glove_leather',
     slot: 'glove',
     name: '皮のグローブ',
-    description: '手になじむ本革仕上げ。しっかりとした押し出しを生む。',
+    description: '手になじむ本革仕上げ。指先の掛かりが良くカーブが曲がりやすくなる。',
     rarity: 'COMMON',
-    powerBonus: 12,
-    curveBonus: 0,
+    powerBonus: 0,
+    curveBonus: 12,
     speedBonus: 0,
     accentColor: '#B45309',
     imageUrl: '/assets/aistudio/皮のグローブ.jpg',
@@ -102,10 +102,10 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'glove_red',
     slot: 'glove',
     name: '赤グローブ',
-    description: '鮮烈なレッドモデルの競技用グローブ。力強い投球を支える。',
+    description: '鮮烈なレッドモデルの競技用グローブ。鋭いスピンとカーブを生み出す。',
     rarity: 'RARE',
-    powerBonus: 15,
-    curveBonus: 0,
+    powerBonus: 0,
+    curveBonus: 15,
     speedBonus: 0,
     accentColor: '#EF4444',
     imageUrl: '/assets/aistudio/赤グローブ.jpg',
@@ -115,10 +115,10 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'glove_banana',
     slot: 'glove',
     name: 'バナナグローブ',
-    description: '滑らかなバナナ皮仕立ての特注グローブ。パワーに加えカーブ性能も大幅上昇！',
+    description: '滑らかなバナナ皮仕立てのカーブ特化グローブ。強烈な曲がりでコースを攻略！',
     rarity: 'RARE',
-    powerBonus: 18,
-    curveBonus: 30,
+    powerBonus: 0,
+    curveBonus: 40,
     speedBonus: 0,
     accentColor: '#EAB308',
     imageUrl: '/assets/aistudio/バナナグローブ.jpg',
@@ -128,10 +128,10 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'glove_idol',
     slot: 'glove',
     name: 'アイドルグローブ',
-    description: 'レースとリボンが輝くステージ仕様グローブ。華麗かつパワフルな一投を放つ。',
+    description: 'レースとリボンが輝くステージ仕様グローブ。華麗なカーブ軌道を描く。',
     rarity: 'EPIC',
-    powerBonus: 24,
-    curveBonus: 0,
+    powerBonus: 0,
+    curveBonus: 24,
     speedBonus: 0,
     accentColor: '#EC4899',
     imageUrl: '/assets/aistudio/アイドルグローブ.jpg',
@@ -141,10 +141,10 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'glove_bunny',
     slot: 'glove',
     name: 'バニーグローブ',
-    description: '艶やかなブラックレースの上位グローブ。高い握力で豪速球を叩き込む。',
+    description: '艶やかなブラックレースの上位グローブ。高いグリップで大きく曲がる。',
     rarity: 'EPIC',
-    powerBonus: 30,
-    curveBonus: 0,
+    powerBonus: 0,
+    curveBonus: 30,
     speedBonus: 0,
     accentColor: '#A855F7',
     imageUrl: '/assets/aistudio/バニーグローブ.jpg',
@@ -154,10 +154,10 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'glove_steel',
     slot: 'glove',
     name: '鋼鉄のグローブ',
-    description: '重厚な鋼鉄装甲を纏ったヘビーガントレット。圧倒的な破壊力を発揮する。',
+    description: '重厚な鋼鉄装甲のガントレット。高いカーブ性能に加えパワーも+10強化。',
     rarity: 'LEGEND',
-    powerBonus: 35,
-    curveBonus: 0,
+    powerBonus: 10,
+    curveBonus: 35,
     speedBonus: 0,
     accentColor: '#64748B',
     imageUrl: '/assets/aistudio/鋼鉄のグローブ.jpg',
@@ -167,10 +167,10 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'glove_dino',
     slot: 'glove',
     name: '恐竜グローブ',
-    description: '太古の龍鱗を纏う最強グローブ。極限のパワーでピンを粉砕する。',
+    description: '太古の龍鱗を纏う最強グローブ。極上のカーブに加えパワーも+15上昇する。',
     rarity: 'LEGEND',
-    powerBonus: 40,
-    curveBonus: 0,
+    powerBonus: 15,
+    curveBonus: 40,
     speedBonus: 0,
     accentColor: '#16A34A',
     imageUrl: '/assets/aistudio/恐竜グローブ.jpg',
@@ -503,7 +503,7 @@ export function consumeHeart(state: EconomyState, nowMs = Date.now()): EconomySt
   if (current.hearts <= 0) return null;
 
   const nextHearts = current.hearts - 1;
-  // Start 3-minute countdown from the moment hearts drop below MAX_HEARTS;
+  // Start 5-minute countdown from the moment hearts drop below MAX_HEARTS;
   // preserve existing timer if already regenerating.
   const nextAnchor =
     current.hearts >= MAX_HEARTS ? nowMs : current.lastHeartRegenAt ?? nowMs;

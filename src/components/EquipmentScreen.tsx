@@ -50,7 +50,7 @@ const SLOT_META: Record<
 > = {
   glove: {
     label: 'グローブ',
-    statLabel: 'POWER',
+    statLabel: 'CURVE',
     accentText: 'text-purple-300',
     borderClass: 'border-purple-400/50',
     glowClass: 'bg-purple-500/15',
@@ -116,9 +116,15 @@ const GearVisual: React.FC<{
 
 function formatGearStatTag(gear: GearItem): string {
   const parts: string[] = [];
-  if (gear.powerBonus > 0) parts.push(`P+${gear.powerBonus}`);
-  if (gear.curveBonus > 0) parts.push(`C+${gear.curveBonus}`);
-  if (gear.speedBonus > 0) parts.push(`S+${gear.speedBonus}`);
+  if (gear.slot === 'glove') {
+    if (gear.curveBonus > 0) parts.push(`C+${gear.curveBonus}`);
+    if (gear.powerBonus > 0) parts.push(`P+${gear.powerBonus}`);
+    if (gear.speedBonus > 0) parts.push(`S+${gear.speedBonus}`);
+  } else {
+    if (gear.powerBonus > 0) parts.push(`P+${gear.powerBonus}`);
+    if (gear.curveBonus > 0) parts.push(`C+${gear.curveBonus}`);
+    if (gear.speedBonus > 0) parts.push(`S+${gear.speedBonus}`);
+  }
   if (parts.length === 1) {
     if (gear.powerBonus > 0) return `PWR +${gear.powerBonus}`;
     if (gear.curveBonus > 0) return `CRV +${gear.curveBonus}`;
@@ -193,18 +199,19 @@ export const EquipmentScreen: React.FC<EquipmentScreenProps> = ({
           soundFx.playTap();
           setActiveSlotModal(slot);
         }}
-        className={`w-full min-h-[112px] p-2.5 rounded-2xl bg-slate-900/95 border transition-all text-left flex flex-col justify-between shadow-lg hover:brightness-110 active:scale-[0.98] cursor-pointer ${
+        className={`w-full min-h-[116px] px-1.5 py-2 rounded-2xl bg-slate-900/95 border transition-all text-left flex flex-col justify-between shadow-lg hover:brightness-110 active:scale-[0.98] cursor-pointer ${
           gear ? meta.borderClass : 'border-slate-700/80'
         }`}
       >
-        <div className="flex items-center justify-between gap-1">
-          <span className="text-[11px] font-bold text-slate-200 truncate">{meta.label}</span>
-          <span className={`font-display font-black text-[10px] ${meta.accentText} shrink-0`}>
-            {meta.statLabel}
-          </span>
+        <div
+          className={`text-center font-bold whitespace-nowrap tracking-tight ${
+            slot === 'armSupporter' ? 'text-[10px] sm:text-[11px]' : 'text-[11px]'
+          } ${meta.accentText}`}
+        >
+          {meta.label}
         </div>
 
-        <div className="my-1.5 flex-1 flex items-center justify-center">
+        <div className="my-1 flex-1 flex items-center justify-center">
           <div
             className={`w-12 h-12 rounded-xl border flex items-center justify-center ${
               gear
@@ -221,10 +228,10 @@ export const EquipmentScreen: React.FC<EquipmentScreenProps> = ({
         </div>
 
         <div className="text-center leading-tight">
-          <div className="text-[11px] font-bold text-white truncate">
+          <div className="text-[10.5px] font-bold text-white leading-tight line-clamp-2">
             {gear ? gear.name : '未装備'}
           </div>
-          <div className="font-display text-[10px] font-bold text-slate-300 tabular-nums truncate mt-0.5">
+          <div className="font-display text-[10px] font-bold text-slate-300 tabular-nums mt-0.5 whitespace-nowrap">
             {gear ? formatGearStatTag(gear) : '初期値 10'}
           </div>
         </div>
@@ -315,24 +322,21 @@ export const EquipmentScreen: React.FC<EquipmentScreenProps> = ({
                   soundFx.playTap();
                   setActiveSlotModal('ball');
                 }}
-                className="w-full min-h-[112px] p-2.5 rounded-2xl bg-slate-900/95 border border-sky-400/55 transition-all text-left flex flex-col justify-between shadow-lg hover:brightness-110 active:scale-[0.98] cursor-pointer"
+                className="w-full min-h-[116px] px-1.5 py-2 rounded-2xl bg-slate-900/95 border border-sky-400/55 transition-all text-left flex flex-col justify-between shadow-lg hover:brightness-110 active:scale-[0.98] cursor-pointer"
               >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[11px] font-bold text-slate-200 truncate">ボール</span>
-                  <span className="font-display font-black text-[10px] text-sky-300 shrink-0">
-                    能力
-                  </span>
+                <div className="text-center text-[11px] font-bold text-sky-300 whitespace-nowrap">
+                  ボール
                 </div>
 
-                <div className="my-1.5 flex-1 flex items-center justify-center">
+                <div className="my-1 flex-1 flex items-center justify-center">
                   <BallAvatar ball={equippedBall} size="lg" />
                 </div>
 
                 <div className="text-center leading-tight">
-                  <div className="text-[11px] font-bold text-white truncate">
+                  <div className="text-[10.5px] font-bold text-white leading-tight line-clamp-2">
                     {equippedBall.name}
                   </div>
-                  <div className="font-display text-[9.5px] font-bold text-sky-300 tabular-nums truncate mt-0.5">
+                  <div className="font-display text-[9px] font-bold text-sky-300 tabular-nums tracking-tight whitespace-nowrap mt-0.5">
                     P+{equippedBall.powerBonus} C+{equippedBall.curveBonus} S+{equippedBall.speedBonus}
                   </div>
                 </div>

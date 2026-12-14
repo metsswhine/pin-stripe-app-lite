@@ -113,7 +113,7 @@ export const HeartRecoveryModal: React.FC<HeartRecoveryModalProps> = ({
                     {isZero ? 'ハートが不足しています' : 'ハート回復'}
                   </h2>
                   <p className="text-xs text-slate-400 tabular-nums">
-                    現在 {economy.hearts} / {MAX_HEARTS} · 3分ごとに1回復
+                    現在 {economy.hearts} / {MAX_HEARTS} · 5分ごとに1回復
                   </p>
                 </div>
               </div>
