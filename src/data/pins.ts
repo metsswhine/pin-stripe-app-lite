@@ -52,8 +52,8 @@ export const BUNNY_TEAM_IMAGE = '/assets/aistudio/バニーガール.jpg';
 export const PIRATES_TEAM_IMAGE = '/assets/aistudio/pirates.jpg';
 export const BODYBUILDER_TEAM_IMAGE = '/assets/aistudio/ボディビルダー.jpg';
 export const DINO_TEAM_IMAGE = '/assets/aistudio/恐竜.jpg';
-export const FORMATION_WHITE_DISC_IMAGE =
-  '/assets/aistudio/Blue_background_with_white_disc_6a66a42a_82743f58.jpg';
+export const FORMATION_BG_IMAGE = '/assets/aistudio/フォーメーション.jpg';
+export const FORMATION_PIN_IMAGE = '/assets/aistudio/フォーメーション_ピン.jpg';
 
 export const PIN_SPRITE_IMAGES: string[] = [
   '/assets/aistudio/001_5bddf5dc.jpg',
@@ -594,6 +594,22 @@ export const BALL_TYPES: BallProfile[] = [
     imageChroma: 'blue_sprite_open',
   },
   {
+    id: 'saboten',
+    name: 'ゴールデンサボテン',
+    tagline: '放射状の黄金トゲが美しいサボテンボール。スピードとパワーのバランスに優れる！',
+    trailDesc: 'サニーグリーン軌道 · 加速＆パワー仕様',
+    effectTag: 'GOLDEN SPINE',
+    rarity: 'EPIC',
+    color: '#15803D',
+    lightColor: '#FEF08A',
+    darkColor: '#052E16',
+    powerBonus: 11,
+    curveBonus: 6,
+    speedBonus: 14,
+    imageUrl: '/assets/aistudio/ball_サボテン.jpg',
+    imageChroma: 'blue_sprite_open',
+  },
+  {
     id: 'bro',
     name: 'ブロッコリー',
     tagline: '採れたてぎっしり房が詰まった野菜チーム専用ボール。扱いやすく手堅いバランス。',
@@ -858,9 +874,9 @@ export const ARENA_STAGES: ArenaStage[] = [
     subtitle: '王道ウッド・メインアリーナ',
     tag: 'WOOD ARENA',
     accentColor: '#F59E0B',
-    imageUrl: '/assets/aistudio/Bowling_lane_with_vegetable_pins_52494980_356deaae.jpg',
-    cropBottomRatio: 0.925,
-    hasGreenJumbotron: true,
+    imageUrl: '/assets/aistudio/PIN_STRIKE_CLASSIC.jpg',
+    cropBottomRatio: 1,
+    hasGreenJumbotron: false,
     crowdTheme: 'classic',
   },
   {
@@ -895,6 +911,50 @@ export const ARENA_STAGES: ArenaStage[] = [
     cropBottomRatio: 0.955,
     hasGreenJumbotron: false,
     crowdTheme: 'sumo',
+  },
+  {
+    id: 'soccer_track',
+    name: 'SOCCER & TRACK STADIUM',
+    subtitle: 'サッカースタジアム＆陸上トラック',
+    tag: 'ATHLETIC STADIUM',
+    accentColor: '#10B981',
+    imageUrl: '/assets/aistudio/サッカースタジアム_陸上トラック.jpg',
+    cropBottomRatio: 1,
+    hasGreenJumbotron: false,
+    crowdTheme: 'football',
+  },
+  {
+    id: 'f1_circuit',
+    name: 'F1 GRAND PRIX CIRCUIT',
+    subtitle: 'F1サーキット・ナイトグランプリ',
+    tag: 'GRAND PRIX',
+    accentColor: '#EF4444',
+    imageUrl: '/assets/aistudio/F1サーキット.jpg',
+    cropBottomRatio: 1,
+    hasGreenJumbotron: false,
+    crowdTheme: 'racing',
+  },
+  {
+    id: 'space_cosmos',
+    name: 'COSMIC SPACE ARENA',
+    subtitle: '宇宙空間・銀河特設レーン',
+    tag: 'GALAXY ARENA',
+    accentColor: '#A855F7',
+    imageUrl: '/assets/aistudio/宇宙.jpg',
+    cropBottomRatio: 1,
+    hasGreenJumbotron: false,
+    crowdTheme: 'space',
+  },
+  {
+    id: 'desert_canyon',
+    name: 'DESERT CANYON ARENA',
+    subtitle: '砂漠の星空キャニオン・サボテンスタジアム',
+    tag: 'DESERT CANYON',
+    accentColor: '#F97316',
+    imageUrl: '/assets/aistudio/___3681e66f.jpg',
+    cropBottomRatio: 1,
+    hasGreenJumbotron: false,
+    crowdTheme: 'desert',
   },
 ];
 
@@ -1807,7 +1867,7 @@ export const RIVAL_TEAMS: OpponentTeam[] = [
     city: 'LOST VALLEY',
     styleTag: '最強チーム・太古恐竜の超巨体＆圧倒的破壊力',
     crestImage: DINO_TEAM_IMAGE,
-    crestChroma: 'green_soft',
+    crestChroma: 'green_dino_team',
     accentColor: '#65A30D',
     mapX: 33,
     mapY: 56,

@@ -157,22 +157,11 @@ export const GearVisual: React.FC<{
   gear: GearItem | null;
   className?: string;
   silhouette?: boolean;
-}> = ({ slot, gear, className = 'w-10 h-10', silhouette = false }) => {
+}> = ({ gear, className = 'w-10 h-10', silhouette = false }) => {
   const cutoutUrl = useCutoutImage(
     gear?.imageUrl,
     gear?.imageChroma ?? 'green_soft'
   );
-
-  if (slot === 'shoes' && gear) {
-    return (
-      <ShoeArtwork
-        shoeId={gear.id}
-        accentColor={gear.accentColor}
-        className={className}
-        silhouette={silhouette}
-      />
-    );
-  }
 
   if (gear?.imageUrl) {
     return (
@@ -191,7 +180,7 @@ export const GearVisual: React.FC<{
 
   return (
     <ShoeArtwork
-      shoeId="shoes_court_trainer"
+      shoeId="shoes_cloth"
       accentColor="#64748B"
       className={className}
       silhouette={silhouette}
@@ -241,104 +230,37 @@ export const EquipmentEntryVisual: React.FC<{
   );
 };
 
+const CHEST_IMAGES: Record<ChestTypeId, string> = {
+  normal: '/assets/aistudio/box_ノーマル.jpg',
+  silver: '/assets/aistudio/box_シルバー.jpg',
+  gold: '/assets/aistudio/box_ゴールド.jpg',
+};
+
+const CHEST_LABELS: Record<ChestTypeId, string> = {
+  normal: 'ノーマル宝箱',
+  silver: 'シルバー宝箱',
+  gold: 'ゴールド宝箱',
+};
+
+const CHEST_GLOW_CLASSES: Record<ChestTypeId, string> = {
+  normal: 'drop-shadow-[0_0_16px_rgba(56,189,248,0.55)]',
+  silver: 'drop-shadow-[0_0_16px_rgba(192,132,252,0.55)]',
+  gold: 'drop-shadow-[0_0_22px_rgba(251,191,36,0.75)]',
+};
+
 export const ChestArtwork: React.FC<{
   chestId: ChestTypeId;
   className?: string;
 }> = ({ chestId, className = 'w-20 h-[68px]' }) => {
-  const uid = useId();
-
-  if (chestId === 'normal') {
-    return (
-      <svg
-        viewBox="0 0 88 76"
-        className={`${className} shrink-0 drop-shadow-[0_0_16px_rgba(56,189,248,0.6)]`}
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id={`normLid-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#67E8F9" />
-            <stop offset="50%" stopColor="#0284C7" />
-            <stop offset="100%" stopColor="#1E3A8A" />
-          </linearGradient>
-          <linearGradient id={`normBody-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#0EA5E9" />
-            <stop offset="100%" stopColor="#0F172A" />
-          </linearGradient>
-        </defs>
-        <ellipse cx="44" cy="65" rx="32" ry="6" fill="#38BDF8" opacity="0.35" />
-        <rect x="12" y="33" width="64" height="30" rx="7" fill={`url(#normBody-${uid})`} stroke="#7DD3FC" strokeWidth="2.2" />
-        <path d="M12 33 C12 20, 22 14, 44 14 C66 14, 76 20, 76 33 Z" fill={`url(#normLid-${uid})`} stroke="#BAE6FD" strokeWidth="2.2" />
-        <rect x="22" y="15" width="7" height="48" rx="2" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1" />
-        <rect x="59" y="15" width="7" height="48" rx="2" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1" />
-        <rect x="35" y="25" width="18" height="17" rx="4" fill="#E0F2FE" stroke="#0284C7" strokeWidth="1.6" />
-        <polygon points="44,28 49,33.5 44,39 39,33.5" fill="#22D3EE" />
-      </svg>
-    );
-  }
-
-  if (chestId === 'silver') {
-    return (
-      <svg
-        viewBox="0 0 88 76"
-        className={`${className} shrink-0 drop-shadow-[0_0_16px_rgba(192,132,252,0.55)]`}
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id={`silvLid-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#F8FAFC" />
-            <stop offset="50%" stopColor="#94A3B8" />
-            <stop offset="100%" stopColor="#334155" />
-          </linearGradient>
-          <linearGradient id={`silvBody-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#475569" />
-            <stop offset="100%" stopColor="#0F172A" />
-          </linearGradient>
-        </defs>
-        <ellipse cx="44" cy="65" rx="32" ry="6" fill="#C084FC" opacity="0.34" />
-        <rect x="11" y="33" width="66" height="30" rx="7" fill={`url(#silvBody-${uid})`} stroke="#E2E8F0" strokeWidth="2.4" />
-        <path d="M11 33 C11 20, 21 13, 44 13 C67 13, 77 20, 77 33 Z" fill={`url(#silvLid-${uid})`} stroke="#F8FAFC" strokeWidth="2.4" />
-        <rect x="21" y="14" width="7" height="49" rx="2" fill="#A855F7" stroke="#E9D5FF" strokeWidth="1" />
-        <rect x="60" y="14" width="7" height="49" rx="2" fill="#A855F7" stroke="#E9D5FF" strokeWidth="1" />
-        <circle cx="44" cy="34" r="10.5" fill="#E2E8F0" stroke="#7E22CE" strokeWidth="1.8" />
-        <polygon points="44,27 50,34 44,41 38,34" fill="#C084FC" />
-      </svg>
-    );
-  }
+  const imageUrl = CHEST_IMAGES[chestId];
+  const cutoutUrl = useCutoutImage(imageUrl, 'green_soft');
 
   return (
-    <svg
-      viewBox="0 0 88 76"
-      className={`${className} shrink-0 drop-shadow-[0_0_22px_rgba(251,191,36,0.75)]`}
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id={`goldLid-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#FEF9C3" />
-          <stop offset="45%" stopColor="#FBBF24" />
-          <stop offset="100%" stopColor="#B45309" />
-        </linearGradient>
-        <linearGradient id={`goldBody-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#D97706" />
-          <stop offset="100%" stopColor="#451A03" />
-        </linearGradient>
-      </defs>
-      <ellipse cx="44" cy="65" rx="34" ry="6.5" fill="#FBBF24" opacity="0.52" />
-      {/* Crown Top Crest */}
-      <path
-        d="M32 14 L35 6 L44 10 L53 6 L56 14 Z"
-        fill="#FEF08A"
-        stroke="#B45309"
-        strokeWidth="1.2"
-        strokeLinejoin="round"
-      />
-      <rect x="11" y="33" width="66" height="30" rx="7" fill={`url(#goldBody-${uid})`} stroke="#FDE047" strokeWidth="2.5" />
-      <path d="M11 33 C11 19, 21 13, 44 13 C67 13, 77 19, 77 33 Z" fill={`url(#goldLid-${uid})`} stroke="#FEF9C3" strokeWidth="2.5" />
-      <rect x="21" y="14" width="7" height="49" rx="2" fill="#FEF08A" stroke="#92400E" strokeWidth="1.1" />
-      <rect x="60" y="14" width="7" height="49" rx="2" fill="#FEF08A" stroke="#92400E" strokeWidth="1.1" />
-      <rect x="34" y="25" width="20" height="18" rx="4.5" fill="#FFFBEB" stroke="#B45309" strokeWidth="1.6" />
-      <polygon points="44,28 50,34 44,40 38,34" fill="#F43F5E" stroke="#FBCFE8" strokeWidth="1" />
-      <path d="M10 19 L12 14 L14 19 L19 21 L14 23 L12 28 L10 23 L5 21 Z" fill="#FEF08A" />
-      <path d="M77 17 L78.5 13 L80 17 L84 18.5 L80 20 L78.5 24 L77 20 L73 18.5 Z" fill="#FEF08A" />
-    </svg>
+    <img
+      src={cutoutUrl ?? imageUrl}
+      alt={CHEST_LABELS[chestId]}
+      referrerPolicy="no-referrer"
+      className={`${className} shrink-0 object-contain select-none ${CHEST_GLOW_CLASSES[chestId]}`}
+    />
   );
 };

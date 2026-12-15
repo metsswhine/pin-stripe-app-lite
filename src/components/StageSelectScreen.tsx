@@ -70,7 +70,11 @@ export const StageSelectScreen: React.FC<StageSelectScreenProps> = ({
           src={selectedStage.imageUrl}
           alt={selectedStage.name}
           referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-top scale-[1.07] origin-top transition-opacity duration-300"
+          className={`w-full h-full object-cover transition-opacity duration-300 ${
+            selectedStage.cropBottomRatio < 1
+              ? 'object-top scale-[1.07] origin-top'
+              : 'object-center'
+          }`}
         />
 
         {/* Subtle Animated Stadium Spotlight Sweeps */}
@@ -134,9 +138,9 @@ export const StageSelectScreen: React.FC<StageSelectScreenProps> = ({
         </div>
       </div>
 
-      {/* 4-Stage Thumbnail Selector */}
-      <div className="px-3 pt-2.5 pb-2 bg-[#0B1120] border-t border-slate-800/90 shrink-0">
-        <div className="grid grid-cols-4 gap-2">
+      {/* Stage Thumbnail Selector */}
+      <div className="px-3 pt-2 pb-2 bg-[#0B1120] border-t border-slate-800/90 shrink-0">
+        <div className="grid grid-cols-4 gap-1.5">
           {ARENA_STAGES.map((stage, idx) => {
             const active = stage.id === selectedId;
             return (
@@ -147,7 +151,7 @@ export const StageSelectScreen: React.FC<StageSelectScreenProps> = ({
                   soundFx.playTap();
                   setSelectedId(stage.id);
                 }}
-                className={`relative aspect-[3/4] rounded-xl overflow-hidden border-2 transition-all cursor-pointer group ${
+                className={`relative aspect-[4/4.6] rounded-xl overflow-hidden border-2 transition-all cursor-pointer group ${
                   active
                     ? 'scale-[1.03] shadow-[0_0_18px_rgba(56,189,248,0.45)]'
                     : 'border-slate-700/80 opacity-75 hover:opacity-100'
@@ -160,7 +164,11 @@ export const StageSelectScreen: React.FC<StageSelectScreenProps> = ({
                   src={stage.imageUrl}
                   alt={stage.name}
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover object-top scale-[1.1] origin-top"
+                  className={`w-full h-full object-cover ${
+                    stage.cropBottomRatio < 1
+                      ? 'object-top scale-[1.1] origin-top'
+                      : 'object-center'
+                  }`}
                 />
                 {stage.hasGreenJumbotron && (
                   <div className="absolute left-1/2 -translate-x-1/2 top-[15%] w-[48%] h-[11%] rounded-[2px] bg-slate-950 border border-amber-400/60" />

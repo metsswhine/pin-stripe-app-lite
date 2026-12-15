@@ -178,6 +178,7 @@ export const BallAvatar: React.FC<BallAvatarProps> = ({
     const isHeart = ball.id === 'heart';
     const isPaddedSprite =
       ball.id === 'sabo' ||
+      ball.id === 'saboten' ||
       ball.id === 'dino' ||
       ball.id === 'bani' ||
       ball.id === 'skul' ||

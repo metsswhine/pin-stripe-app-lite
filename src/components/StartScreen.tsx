@@ -5,8 +5,7 @@ interface StartScreenProps {
   onStart: () => void;
 }
 
-const START_POSTER_URL =
-  '/assets/aistudio/file_00000000db0c82069f9c5856606013c1_b4990b8c.jpg';
+const START_POSTER_URL = '/assets/aistudio/スタート画面.jpg';
 
 export const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
   const [imgError, setImgError] = useState(false);
@@ -48,7 +47,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({ onStart }) => {
               alt="Bowling Battle Stadium"
               referrerPolicy="no-referrer"
               onError={() => setImgError(true)}
-              className="w-full h-full object-cover object-[50%_22%] select-none"
+              className="w-full h-full object-cover object-center select-none"
             />
           ) : (
             <div className="w-full h-full bg-gradient-to-b from-[#08163A] via-[#0B102B] to-[#040612] flex flex-col items-center justify-center px-6 text-center">

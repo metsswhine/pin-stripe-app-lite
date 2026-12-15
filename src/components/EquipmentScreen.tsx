@@ -39,7 +39,6 @@ import {
   CATEGORY_LABELS,
   EquipmentEntryVisual,
   GearVisual,
-  ShoeArtwork,
   UpgradeTicketIcon,
 } from './GearVisuals';
 import { BallAvatar } from './RankBadge';
@@ -722,20 +721,11 @@ export const EquipmentScreen: React.FC<EquipmentScreenProps> = ({
                   </div>
 
                   <div className="w-24 h-24 mx-auto rounded-2xl bg-slate-950/80 border border-white/10 flex items-center justify-center">
-                    {selectedEntry.category === 'shoes' && !owned ? (
-                      <ShoeArtwork
-                        shoeId={selectedEntry.id}
-                        accentColor={selectedEntry.accentColor}
-                        className="w-16 h-16"
-                        silhouette
-                      />
-                    ) : (
-                      <EquipmentEntryVisual
-                        entry={selectedEntry}
-                        size="xl"
-                        silhouette={!owned}
-                      />
-                    )}
+                    <EquipmentEntryVisual
+                      entry={selectedEntry}
+                      size="xl"
+                      silhouette={!owned}
+                    />
                   </div>
 
                   <p className="text-xs text-slate-300 leading-relaxed">

@@ -427,14 +427,26 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
           skyGrad.addColorStop(0, '#04091A');
           skyGrad.addColorStop(0.65, '#0F172A');
           skyGrad.addColorStop(1, '#164E63');
-        } else if (curStage.id === 'football_stadium') {
+        } else if (curStage.id === 'football_stadium' || curStage.id === 'soccer_track') {
           skyGrad.addColorStop(0, '#071318');
           skyGrad.addColorStop(0.65, '#0F291E');
           skyGrad.addColorStop(1, '#14532D');
+        } else if (curStage.id === 'f1_circuit') {
+          skyGrad.addColorStop(0, '#09090B');
+          skyGrad.addColorStop(0.65, '#18181B');
+          skyGrad.addColorStop(1, '#3F1D20');
+        } else if (curStage.id === 'space_cosmos') {
+          skyGrad.addColorStop(0, '#03010C');
+          skyGrad.addColorStop(0.65, '#1E1B4B');
+          skyGrad.addColorStop(1, '#4C1D95');
         } else if (curStage.id === 'sumo_dohyo') {
           skyGrad.addColorStop(0, '#14080A');
           skyGrad.addColorStop(0.65, '#2B1115');
           skyGrad.addColorStop(1, '#451A03');
+        } else if (curStage.id === 'desert_canyon') {
+          skyGrad.addColorStop(0, '#070B1E');
+          skyGrad.addColorStop(0.65, '#1B1C3A');
+          skyGrad.addColorStop(1, '#4A251B');
         } else {
           skyGrad.addColorStop(0, '#070B16');
           skyGrad.addColorStop(0.65, '#171E31');
@@ -447,9 +459,27 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
         const bokehSpecs = [
           { x: 0.14, y: 0.24, r: 22, c: '253, 224, 71' },
           { x: 0.28, y: 0.19, r: 16, c: '255, 255, 255' },
-          { x: 0.44, y: 0.27, r: 26, c: curStage.crowdTheme === 'cyber' ? '34, 211, 238' : '251, 146, 60' },
+          {
+            x: 0.44,
+            y: 0.27,
+            r: 26,
+            c:
+              curStage.crowdTheme === 'cyber'
+                ? '34, 211, 238'
+                : curStage.crowdTheme === 'space'
+                ? '192, 132, 252'
+                : '251, 146, 60',
+          },
           { x: 0.62, y: 0.21, r: 19, c: '255, 255, 255' },
-          { x: 0.78, y: 0.25, r: 24, c: curStage.crowdTheme === 'cyber' ? '244, 114, 182' : '250, 204, 21' },
+          {
+            x: 0.78,
+            y: 0.25,
+            r: 24,
+            c:
+              curStage.crowdTheme === 'cyber' || curStage.crowdTheme === 'space'
+                ? '244, 114, 182'
+                : '250, 204, 21',
+          },
           { x: 0.89, y: 0.31, r: 17, c: '148, 163, 184' },
           { x: 0.21, y: 0.35, r: 13, c: curStage.crowdTheme === 'football' ? '74, 222, 128' : '56, 189, 248' },
           { x: 0.54, y: 0.34, r: 15, c: '253, 224, 71' },
@@ -488,10 +518,18 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
         ctx.closePath();
 
         const floorGrad = ctx.createLinearGradient(0, sideHorizonY, 0, height * 1.15);
-        if (curStage.id === 'football_stadium') {
+        if (curStage.id === 'football_stadium' || curStage.id === 'soccer_track') {
           floorGrad.addColorStop(0, '#14532D');
           floorGrad.addColorStop(0.45, '#166534');
           floorGrad.addColorStop(1, '#052E16');
+        } else if (curStage.id === 'f1_circuit') {
+          floorGrad.addColorStop(0, '#18181B');
+          floorGrad.addColorStop(0.5, '#27272A');
+          floorGrad.addColorStop(1, '#09090B');
+        } else if (curStage.id === 'space_cosmos') {
+          floorGrad.addColorStop(0, '#1E1B4B');
+          floorGrad.addColorStop(0.5, '#312E81');
+          floorGrad.addColorStop(1, '#09071A');
         } else if (curStage.id === 'cyber_bowl') {
           floorGrad.addColorStop(0, '#0F172A');
           floorGrad.addColorStop(0.5, '#1E293B');
@@ -500,6 +538,10 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
           floorGrad.addColorStop(0, '#92400E');
           floorGrad.addColorStop(0.5, '#B45309');
           floorGrad.addColorStop(1, '#451A03');
+        } else if (curStage.id === 'desert_canyon') {
+          floorGrad.addColorStop(0, '#9A7B56');
+          floorGrad.addColorStop(0.5, '#C29B6B');
+          floorGrad.addColorStop(1, '#5C4328');
         } else {
           floorGrad.addColorStop(0, '#9A6B3B');
           floorGrad.addColorStop(0.45, '#C88D55');
@@ -515,11 +557,19 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
           const b0 = project(bx, 12);
           const b1 = project(bx, 200);
           ctx.strokeStyle =
-            curStage.id === 'cyber_bowl'
+            curStage.id === 'cyber_bowl' || curStage.id === 'space_cosmos'
               ? bx === 0
                 ? 'rgba(34, 211, 238, 0.45)'
-                : 'rgba(56, 189, 248, 0.16)'
-              : curStage.id === 'football_stadium'
+                : 'rgba(168, 85, 247, 0.22)'
+              : curStage.id === 'f1_circuit'
+              ? bx === 0
+                ? 'rgba(255, 255, 255, 0.35)'
+                : 'rgba(239, 68, 68, 0.16)'
+              : curStage.id === 'desert_canyon'
+              ? bx === 0
+                ? 'rgba(186, 230, 253, 0.38)'
+                : 'rgba(249, 115, 22, 0.16)'
+              : curStage.id === 'football_stadium' || curStage.id === 'soccer_track'
               ? bx === 0
                 ? 'rgba(255, 255, 255, 0.25)'
                 : 'rgba(134, 239, 172, 0.12)'
@@ -538,9 +588,11 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
           const m0 = project(farWallX, wy);
           const m1 = project(-farWallX * 0.5, wy);
           ctx.strokeStyle =
-            curStage.id === 'cyber_bowl'
-              ? 'rgba(244, 114, 182, 0.18)'
-              : curStage.id === 'football_stadium'
+            curStage.id === 'cyber_bowl' || curStage.id === 'space_cosmos'
+              ? 'rgba(244, 114, 182, 0.22)'
+              : curStage.id === 'desert_canyon'
+              ? 'rgba(249, 115, 22, 0.24)'
+              : curStage.id === 'football_stadium' || curStage.id === 'soccer_track' || curStage.id === 'f1_circuit'
               ? 'rgba(255, 255, 255, 0.22)'
               : 'rgba(255, 255, 255, 0.08)';
           ctx.lineWidth = 1.4;
@@ -555,7 +607,13 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
         ctx.strokeStyle =
           curStage.id === 'cyber_bowl'
             ? 'rgba(34, 211, 238, 0.72)'
-            : curStage.id === 'football_stadium'
+            : curStage.id === 'space_cosmos'
+            ? 'rgba(192, 132, 252, 0.78)'
+            : curStage.id === 'f1_circuit'
+            ? 'rgba(239, 68, 68, 0.7)'
+            : curStage.id === 'desert_canyon'
+            ? 'rgba(249, 115, 22, 0.72)'
+            : curStage.id === 'football_stadium' || curStage.id === 'soccer_track'
             ? 'rgba(74, 222, 128, 0.6)'
             : 'rgba(251, 191, 36, 0.45)';
         ctx.lineWidth = 3;
@@ -597,56 +655,58 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
         );
 
         // 1A. Animated Bleacher Photo-Slice Wave (makes the real 3D crowd physically bounce!)
-        const waveBands = 5;
-        const origH = stageImg.naturalHeight;
-        const origW = stageImg.naturalWidth;
-        for (let b = 0; b < waveBands; b++) {
-          const v0 = 0.335 + b * 0.072;
-          const v1 = v0 + 0.072;
-          const sy = v0 * origH;
-          const sh = (v1 - v0) * origH;
+        if (curStage.crowdTheme !== 'space') {
+          const waveBands = 5;
+          const origH = stageImg.naturalHeight;
+          const origW = stageImg.naturalWidth;
+          for (let b = 0; b < waveBands; b++) {
+            const v0 = 0.335 + b * 0.072;
+            const v1 = v0 + 0.072;
+            const sy = v0 * origH;
+            const sh = (v1 - v0) * origH;
 
-          // Left bleachers slice
-          const bobL = Math.sin(timeSec * (5.2 * crowdEnergy) + b * 1.15) * (1.8 * crowdEnergy);
-          const dstL0 = uvToCanvas(0, v0);
-          const dstL1 = uvToCanvas(0.245, v1);
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(dstL0.cx, dstL0.cy - 4, dstL1.cx - dstL0.cx, dstL1.cy - dstL0.cy + 8);
-          ctx.clip();
-          ctx.drawImage(
-            stageImg,
-            0,
-            sy,
-            origW * 0.245,
-            sh,
-            dstL0.cx,
-            dstL0.cy + bobL,
-            dstL1.cx - dstL0.cx,
-            dstL1.cy - dstL0.cy
-          );
-          ctx.restore();
+            // Left bleachers slice
+            const bobL = Math.sin(timeSec * (5.2 * crowdEnergy) + b * 1.15) * (1.8 * crowdEnergy);
+            const dstL0 = uvToCanvas(0, v0);
+            const dstL1 = uvToCanvas(0.245, v1);
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(dstL0.cx, dstL0.cy - 4, dstL1.cx - dstL0.cx, dstL1.cy - dstL0.cy + 8);
+            ctx.clip();
+            ctx.drawImage(
+              stageImg,
+              0,
+              sy,
+              origW * 0.245,
+              sh,
+              dstL0.cx,
+              dstL0.cy + bobL,
+              dstL1.cx - dstL0.cx,
+              dstL1.cy - dstL0.cy
+            );
+            ctx.restore();
 
-          // Right bleachers slice
-          const bobR = Math.sin(timeSec * (5.2 * crowdEnergy) + b * 1.15 + 1.8) * (1.8 * crowdEnergy);
-          const dstR0 = uvToCanvas(0.755, v0);
-          const dstR1 = uvToCanvas(1, v1);
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(dstR0.cx, dstR0.cy - 4, dstR1.cx - dstR0.cx, dstR1.cy - dstR0.cy + 8);
-          ctx.clip();
-          ctx.drawImage(
-            stageImg,
-            origW * 0.755,
-            sy,
-            origW * 0.245,
-            sh,
-            dstR0.cx,
-            dstR0.cy + bobR,
-            dstR1.cx - dstR0.cx,
-            dstR1.cy - dstR0.cy
-          );
-          ctx.restore();
+            // Right bleachers slice
+            const bobR = Math.sin(timeSec * (5.2 * crowdEnergy) + b * 1.15 + 1.8) * (1.8 * crowdEnergy);
+            const dstR0 = uvToCanvas(0.755, v0);
+            const dstR1 = uvToCanvas(1, v1);
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(dstR0.cx, dstR0.cy - 4, dstR1.cx - dstR0.cx, dstR1.cy - dstR0.cy + 8);
+            ctx.clip();
+            ctx.drawImage(
+              stageImg,
+              origW * 0.755,
+              sy,
+              origW * 0.245,
+              sh,
+              dstR0.cx,
+              dstR0.cy + bobR,
+              dstR1.cx - dstR0.cx,
+              dstR1.cy - dstR0.cy
+            );
+            ctx.restore();
+          }
         }
       } else {
         const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
@@ -706,7 +766,7 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
       }
 
       // 1C. Animated Cheering Crowd Props (Glowsticks / Pennants / Fans) + Camera Flashes
-      if (!isPinImpactSideCam) for (const slot of SPECTATOR_SLOTS) {
+      if (!isPinImpactSideCam && curStage.crowdTheme !== 'space') for (const slot of SPECTATOR_SLOTS) {
         for (const isLeft of [true, false]) {
           const u = isLeft ? slot.uLeft : slot.uRight;
           const pt = uvToCanvas(u, slot.v);
@@ -741,21 +801,37 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
             ctx.arc(0, 2, 10, -Math.PI * 0.78, -Math.PI * 0.22);
             ctx.closePath();
             ctx.fill();
-          } else if (curStage.crowdTheme === 'football') {
-            // Team waving pennants
+          } else if (curStage.crowdTheme === 'football' || curStage.crowdTheme === 'racing') {
+            // Team waving pennants / racing flags
             ctx.strokeStyle = '#E2E8F0';
             ctx.lineWidth = 1.5;
             ctx.beginPath();
             ctx.moveTo(0, 4);
             ctx.lineTo(0, -11);
             ctx.stroke();
-            ctx.fillStyle = isLeft ? '#38BDF8' : '#FACC15';
+            ctx.fillStyle =
+              curStage.crowdTheme === 'racing'
+                ? isLeft
+                  ? '#EF4444'
+                  : '#FACC15'
+                : isLeft
+                ? '#38BDF8'
+                : '#FACC15';
             ctx.beginPath();
             ctx.moveTo(0, -11);
             ctx.lineTo(isLeft ? 10 : -10, -7.5);
             ctx.lineTo(0, -4);
             ctx.closePath();
             ctx.fill();
+          } else if (curStage.crowdTheme === 'desert') {
+            // Canyon night glow sticks
+            ctx.strokeStyle = isLeft ? '#FB923C' : '#4ADE80';
+            ctx.lineWidth = 2.6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(0, 3);
+            ctx.lineTo(0, -9);
+            ctx.stroke();
           } else {
             // Classic arena cheer sticks / waving foam hands
             ctx.strokeStyle = isLeft ? '#60A5FA' : '#FB7185';
@@ -1686,6 +1762,7 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
         isHeartBall ||
         activeBallProf.id === 'skul' ||
         activeBallProf.id === 'sabo' ||
+        activeBallProf.id === 'saboten' ||
         activeBallProf.id === 'bro' ||
         activeBallProf.id === 'frapan' ||
         activeBallProf.id === 'bani' ||
@@ -2080,7 +2157,7 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
             ? 1.24
             : isBananaBall
             ? 1.18
-            : activeBallProf.id === 'sabo'
+            : activeBallProf.id === 'sabo' || activeBallProf.id === 'saboten'
             ? 1.12
             : activeBallProf.id === 'dino' ||
               activeBallProf.id === 'bani' ||

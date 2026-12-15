@@ -4,7 +4,7 @@ import {
   DECK_X_LIMIT,
   DECK_Y_MAX,
   DECK_Y_MIN,
-  FORMATION_WHITE_DISC_IMAGE,
+  FORMATION_PIN_IMAGE,
   PIN_SPRITE_IMAGES,
   PLAYER_TEAM_CREST,
   getBallById,
@@ -133,7 +133,7 @@ export const MatchBroadcastIntro: React.FC<MatchBroadcastIntroProps> = ({
     [tournamentMatchNumber]
   );
 
-  const whiteDiscUrl = useCutoutImage(FORMATION_WHITE_DISC_IMAGE, 'disc');
+  const formationPinUrl = useCutoutImage(FORMATION_PIN_IMAGE, 'disc');
   const opponentChromaMode = getCrestChromaMode(opponentTeam.crestChroma);
   const opponentCutoutUrl = useCutoutImage(
     opponentChromaMode ? opponentTeam.crestImage : undefined,
@@ -554,7 +554,8 @@ export const MatchBroadcastIntro: React.FC<MatchBroadcastIntroProps> = ({
                   if (!pin) return null;
                   const isLit = activeIds.has(pin.id);
                   const { leftPct, topPct } = toPercent(pos.x, pos.y);
-                  const baseSize = Math.round(getPinRadius(pin.size) * 4.2);
+                  const baseWidth = Math.round(getPinRadius(pin.size) * 3.8);
+                  const baseHeight = Math.round(getPinRadius(pin.size) * 5.8);
 
                   return (
                     <div
@@ -562,8 +563,8 @@ export const MatchBroadcastIntro: React.FC<MatchBroadcastIntroProps> = ({
                       style={{
                         left: `${leftPct}%`,
                         top: `${topPct}%`,
-                        width: `${baseSize}px`,
-                        height: `${baseSize}px`,
+                        width: `${baseWidth}px`,
+                        height: `${baseHeight}px`,
                         transform: `translate(-50%, -50%) scale(${isLit ? 1.15 : 0.86})`,
                       }}
                       className={`absolute transition-all duration-300 ease-out flex items-center justify-center ${
@@ -572,32 +573,37 @@ export const MatchBroadcastIntro: React.FC<MatchBroadcastIntroProps> = ({
                     >
                       {isLit && (
                         <span
-                          className={`animate-broadcast-ring absolute -inset-1.5 rounded-full border-2 ${
+                          className={`animate-broadcast-ring absolute bottom-0 w-full h-[38%] rounded-full border-2 ${
                             isPlayerStage ? 'border-sky-300' : 'border-rose-400'
                           }`}
                         />
                       )}
 
                       <div
-                        className={`relative w-full h-full rounded-full flex items-center justify-center transition-shadow duration-300 ${
+                        className={`relative w-full h-full flex items-center justify-center transition-all duration-300 ${
                           isLit
                             ? isPlayerStage
-                              ? 'ring-2 ring-sky-300 shadow-[0_0_16px_rgba(56,189,248,0.95)]'
-                              : 'ring-2 ring-rose-400 shadow-[0_0_16px_rgba(251,113,133,0.95)]'
+                              ? 'drop-shadow-[0_0_10px_rgba(56,189,248,0.95)]'
+                              : 'drop-shadow-[0_0_10px_rgba(251,113,133,0.95)]'
                             : ''
                         }`}
                       >
-                        {whiteDiscUrl ? (
+                        {formationPinUrl ? (
                           <img
-                            src={whiteDiscUrl}
+                            src={formationPinUrl}
                             alt=""
                             referrerPolicy="no-referrer"
                             className="w-full h-full object-contain"
                           />
                         ) : (
-                          <div className="w-full h-full rounded-full bg-white border border-slate-300" />
+                          <div className="w-[75%] h-[92%] rounded-full bg-white border border-slate-300" />
                         )}
-                        <span className="absolute font-display font-black text-[10px] text-slate-900 leading-none">
+                        <span
+                          className="absolute top-[60%] left-1/2 -translate-x-1/2 -translate-y-1/2 font-display font-black text-[9.5px] text-slate-900 leading-none"
+                          style={{
+                            textShadow: '0 0 3px rgba(255,255,255,0.95)',
+                          }}
+                        >
                           {pin.number}
                         </span>
                       </div>

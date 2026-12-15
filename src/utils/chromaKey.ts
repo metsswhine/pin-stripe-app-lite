@@ -8,6 +8,7 @@ export type ChromaMode =
   | 'green'
   | 'green_soft'
   | 'green_soft_zoom2x'
+  | 'green_dino_team'
   | 'olive_soft'
   | 'navy_soft'
   | 'green_clean_p2'
@@ -334,6 +335,118 @@ function processGreenSoftBackground(data: Uint8ClampedArray, srcW: number, srcH:
           data[idx4 + 3] = Math.round(Math.max(40, 255 * (1 - (dom - 45) / 35)));
           data[idx4 + 1] = Math.min(g, maxRB + 22);
         }
+      }
+    }
+  }
+}
+
+function processGreenDinoTeamBackground(data: Uint8ClampedArray, srcW: number, srcH: number): void {
+  const total = srcW * srcH;
+  const isBg = new Uint8Array(total);
+  const visited = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  let head = 0;
+  let tail = 0;
+
+  const matchesGreenBg = (idx4: number): boolean => {
+    const r = data[idx4];
+    const g = data[idx4 + 1];
+    const b = data[idx4 + 2];
+    const maxRB = Math.max(r, b);
+    const excess = g - maxRB;
+    return (excess > 11 && g > 42 && r < 165 && b < 165) || (excess > 18 && g > 60);
+  };
+
+  const tryPush = (px: number, py: number) => {
+    const p = py * srcW + px;
+    if (visited[p]) return;
+    visited[p] = 1;
+    if (matchesGreenBg(p * 4)) {
+      isBg[p] = 1;
+      queue[tail++] = p;
+    }
+  };
+
+  for (let x = 0; x < srcW; x++) {
+    tryPush(x, 0);
+    tryPush(x, srcH - 1);
+  }
+  for (let y = 1; y < srcH - 1; y++) {
+    tryPush(0, y);
+    tryPush(srcW - 1, y);
+  }
+
+  while (head < tail) {
+    const p = queue[head++];
+    const x = p % srcW;
+    const y = (p - x) / srcW;
+    if (x > 0) tryPush(x - 1, y);
+    if (x + 1 < srcW) tryPush(x + 1, y);
+    if (y > 0) tryPush(x, y - 1);
+    if (y + 1 < srcH) tryPush(x, y + 1);
+  }
+
+  // Clear enclosed green-screen pockets (e.g. between teeth, saliva strands, and jaw)
+  for (let p = 0; p < total; p++) {
+    if (isBg[p]) continue;
+    const idx4 = p * 4;
+    const r = data[idx4];
+    const g = data[idx4 + 1];
+    const b = data[idx4 + 2];
+    const maxRB = Math.max(r, b);
+    const excess = g - maxRB;
+    if ((excess > 15 && g > 48 && r < 165 && b < 165) || (excess > 20 && g > 65)) {
+      isBg[p] = 1;
+    }
+  }
+
+  for (let y = 0; y < srcH; y++) {
+    for (let x = 0; x < srcW; x++) {
+      const p = y * srcW + x;
+      const idx4 = p * 4;
+      if (isBg[p]) {
+        data[idx4 + 3] = 0;
+        continue;
+      }
+
+      const r = data[idx4];
+      const g = data[idx4 + 1];
+      const b = data[idx4 + 2];
+      const maxRB = Math.max(r, b);
+      const minRB = Math.min(r, b);
+      const excess = g - maxRB;
+
+      const touchesBg1 =
+        (x > 0 && isBg[p - 1]) ||
+        (x + 1 < srcW && isBg[p + 1]) ||
+        (y > 0 && isBg[p - srcW]) ||
+        (y + 1 < srcH && isBg[p + srcW]);
+
+      const touchesBg2 =
+        !touchesBg1 &&
+        ((x > 1 && isBg[p - 2]) ||
+          (x + 2 < srcW && isBg[p + 2]) ||
+          (y > 1 && isBg[p - srcW * 2]) ||
+          (y + 2 < srcH && isBg[p + srcW * 2]));
+
+      // Soft breath mist over green screen: smoothly fade alpha and neutralize green cast
+      if (minRB > 95 && excess > 3) {
+        const t = Math.max(0, Math.min(1, 1 - (excess - 3) / 16));
+        data[idx4 + 3] = Math.round(255 * Math.pow(t, 1.35));
+        data[idx4 + 1] = Math.min(g, maxRB);
+      } else if (touchesBg1) {
+        if (excess > 2) {
+          data[idx4 + 3] = Math.round(Math.max(0, 255 * Math.max(0, 1 - (excess - 2) / 14)));
+        }
+        data[idx4 + 1] = Math.min(g, maxRB);
+      } else if (touchesBg2) {
+        if (excess > 5) {
+          data[idx4 + 3] = Math.round(Math.max(120, 255 * Math.max(0, 1 - (excess - 5) / 18)));
+        }
+        data[idx4 + 1] = Math.min(g, maxRB + 1);
+      } else if (excess > 2) {
+        // Global green bounce despill across silhouette without altering brown/amber/ivory tones
+        data[idx4 + 1] = maxRB + 2;
       }
     }
   }
@@ -1403,6 +1516,7 @@ function processChromaCanvas(img: HTMLImageElement, mode: ChromaMode): CutoutAss
     mode === 'blue_strong' ||
     mode === 'green_soft' ||
     mode === 'green_soft_zoom2x' ||
+    mode === 'green_dino_team' ||
     mode === 'olive_soft' ||
     mode === 'navy_soft'
   ) {
@@ -1412,15 +1526,18 @@ function processChromaCanvas(img: HTMLImageElement, mode: ChromaMode): CutoutAss
       processBlueStrongBackground(data, srcW, srcH);
     } else if (mode === 'green_soft' || mode === 'green_soft_zoom2x') {
       processGreenSoftBackground(data, srcW, srcH);
+    } else if (mode === 'green_dino_team') {
+      processGreenDinoTeamBackground(data, srcW, srcH);
     } else if (mode === 'olive_soft') {
       processOliveSoftBackground(data, srcW, srcH);
     } else {
       processNavySoftBackground(data, srcW, srcH);
     }
+    const trimThresh = mode === 'green_dino_team' ? 64 : 18;
     for (let y = 0; y < srcH; y++) {
       for (let x = 0; x < srcW; x++) {
         const alpha = data[(y * srcW + x) * 4 + 3];
-        if (alpha > 18) {
+        if (alpha > trimThresh) {
           if (x < minX) minX = x;
           if (x > maxX) maxX = x;
           if (y < minY) minY = y;
@@ -1623,6 +1740,7 @@ export function getCrestChromaMode(
     | 'green'
     | 'green_soft'
     | 'green_soft_zoom2x'
+    | 'green_dino_team'
     | 'green_clean_p2'
     | 'green_clean_k2'
     | 'none'
@@ -1635,6 +1753,7 @@ export function getCrestChromaMode(
     crestChroma === 'green' ||
     crestChroma === 'green_soft' ||
     crestChroma === 'green_soft_zoom2x' ||
+    crestChroma === 'green_dino_team' ||
     crestChroma === 'green_clean_p2' ||
     crestChroma === 'green_clean_k2'
   ) {

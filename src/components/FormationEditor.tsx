@@ -15,8 +15,9 @@ import {
   DECK_X_LIMIT,
   DECK_Y_MAX,
   DECK_Y_MIN,
+  FORMATION_BG_IMAGE,
+  FORMATION_PIN_IMAGE,
   FORMATION_PRESETS,
-  FORMATION_WHITE_DISC_IMAGE,
   createFormationFromPreset,
   getBallById,
   getPinRadius,
@@ -118,7 +119,7 @@ export const FormationEditor: React.FC<FormationEditorProps> = ({
   const [hasSavedSlot, setHasSavedSlot] = useState<boolean>(() => loadTeamSetupFromStorage() !== null);
 
   const deckRef = useRef<HTMLDivElement | null>(null);
-  const whiteDiscUrl = useCutoutImage(FORMATION_WHITE_DISC_IMAGE, 'disc');
+  const formationPinUrl = useCutoutImage(FORMATION_PIN_IMAGE, 'disc');
 
   React.useEffect(() => {
     const allPins = [...pins, ...(benchPins ?? [])];
@@ -353,17 +354,18 @@ export const FormationEditor: React.FC<FormationEditorProps> = ({
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-            className="relative w-full aspect-[10/8] rounded-xl overflow-hidden touch-none-canvas border border-amber-900/40 select-none shadow-inner"
-            style={{
-              background:
-                'repeating-linear-gradient(90deg, #F3D5A5 0px, #F3D5A5 18px, #E9C48A 18px, #E9C48A 36px)',
-            }}
+            className="relative w-full aspect-[10/8] rounded-xl overflow-hidden touch-none-canvas border border-amber-900/40 select-none shadow-inner bg-[#2A1B10]"
           >
-            <div className="absolute inset-y-0 left-0 w-[6%] bg-slate-800/95 border-r border-slate-600/60 pointer-events-none" />
-            <div className="absolute inset-y-0 right-0 w-[6%] bg-slate-800/95 border-l border-slate-600/60 pointer-events-none" />
+            <img
+              src={FORMATION_BG_IMAGE}
+              alt="フォーメーションコート"
+              draggable={false}
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
+            />
 
             <div
-              className="absolute border border-dashed border-amber-900/35 rounded-lg pointer-events-none"
+              className="absolute border border-dashed border-amber-950/35 rounded-lg pointer-events-none"
               style={{
                 left: `${((-DECK_X_LIMIT + 48) / 96) * 100}%`,
                 right: `${100 - ((DECK_X_LIMIT + 48) / 96) * 100}%`,
@@ -372,9 +374,7 @@ export const FormationEditor: React.FC<FormationEditorProps> = ({
               }}
             />
 
-            <div className="absolute inset-y-0 left-1/2 w-px bg-amber-950/15 pointer-events-none" />
-
-            {/* 10 Draggable White Discs using Blue_background_with_white_disc_6a66a42a_82743f58.jpg */}
+            {/* 10 Draggable Formation Pins using フォーメーション_ピン.jpg */}
             {positions.map((pos) => {
               const pin = pinMap.get(pos.pinId);
               if (!pin) return null;
@@ -382,7 +382,8 @@ export const FormationEditor: React.FC<FormationEditorProps> = ({
               const isDragging = pin.id === draggingPinId;
               const { leftPct, topPct } = toPercent(pos.x, pos.y);
               const radius = getPinRadius(pin.size);
-              const pxSize = Math.round(radius * 7.4);
+              const pxWidth = Math.round(radius * 6.8);
+              const pxHeight = Math.round(radius * 10.6);
 
               return (
                 <div
@@ -391,33 +392,44 @@ export const FormationEditor: React.FC<FormationEditorProps> = ({
                   style={{
                     left: `${leftPct}%`,
                     top: `${topPct}%`,
-                    width: `${pxSize}px`,
-                    height: `${pxSize}px`,
-                    transform: `translate(-50%, -50%) scale(${isDragging ? 1.15 : 1})`,
+                    width: `${pxWidth}px`,
+                    height: `${pxHeight}px`,
+                    transform: `translate(-50%, -50%) scale(${isDragging ? 1.18 : 1})`,
                   }}
-                  className={`absolute rounded-full flex items-center justify-center cursor-grab active:cursor-grabbing transition-transform duration-75 ${
+                  className={`absolute flex items-center justify-center cursor-grab active:cursor-grabbing transition-transform duration-75 ${
                     isDragging ? 'z-30' : isSelected ? 'z-20' : 'z-10'
                   }`}
                 >
+                  {isSelected && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-0.5 w-[82%] h-[28%] rounded-full border-2 border-blue-500 bg-sky-400/25 shadow-[0_0_12px_rgba(59,130,246,0.9)] pointer-events-none"
+                    />
+                  )}
                   <div
-                    className={`relative w-full h-full rounded-full flex items-center justify-center ${
-                      isSelected ? 'ring-4 ring-blue-500/75 shadow-lg' : 'drop-shadow-sm'
+                    className={`relative w-full h-full flex items-center justify-center ${
+                      isSelected
+                        ? 'drop-shadow-[0_0_8px_rgba(59,130,246,0.95)]'
+                        : 'drop-shadow-[0_3px_4px_rgba(0,0,0,0.55)]'
                     }`}
                   >
-                    {whiteDiscUrl ? (
+                    {formationPinUrl ? (
                       <img
-                        src={whiteDiscUrl}
+                        src={formationPinUrl}
                         alt={`#${pin.number}`}
                         draggable={false}
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-contain pointer-events-none select-none"
                       />
                     ) : (
-                      <div className="w-full h-full rounded-full bg-white border-2 border-slate-300" />
+                      <div className="w-[70%] h-[92%] rounded-full bg-white border-2 border-slate-300" />
                     )}
                     <span
-                      className="absolute font-display font-black text-xs sm:text-sm text-slate-900 leading-none pointer-events-none"
-                      style={{ textShadow: '0 1px 0 rgba(255,255,255,0.8)' }}
+                      className="absolute top-[60%] left-1/2 -translate-x-1/2 -translate-y-1/2 font-display font-black text-xs sm:text-sm text-slate-900 leading-none pointer-events-none"
+                      style={{
+                        textShadow:
+                          '0 0 4px rgba(255,255,255,0.95), 0 1px 0 rgba(255,255,255,0.95)',
+                      }}
                     >
                       {pin.number}
                     </span>

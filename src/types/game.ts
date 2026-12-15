@@ -29,6 +29,7 @@ export type BallTypeId =
   | 'frapan'
   | 'bro'
   | 'sabo'
+  | 'saboten'
   | 'skul'
   | 'tekyu';
 
@@ -188,7 +189,11 @@ export type ArenaStageId =
   | 'wood_classic'
   | 'football_stadium'
   | 'cyber_bowl'
-  | 'sumo_dohyo';
+  | 'sumo_dohyo'
+  | 'soccer_track'
+  | 'f1_circuit'
+  | 'space_cosmos'
+  | 'desert_canyon';
 
 export interface ArenaStage {
   id: ArenaStageId;
@@ -199,7 +204,7 @@ export interface ArenaStage {
   imageUrl: string;
   cropBottomRatio: number; // Portion of height kept from top to exclude baked-in caption pills
   hasGreenJumbotron?: boolean;
-  crowdTheme: 'classic' | 'football' | 'cyber' | 'sumo';
+  crowdTheme: 'classic' | 'football' | 'cyber' | 'sumo' | 'racing' | 'space' | 'desert';
 }
 
 export interface PinProfile {
@@ -256,6 +261,7 @@ export interface OpponentTeam {
     | 'green'
     | 'green_soft'
     | 'green_soft_zoom2x'
+    | 'green_dino_team'
     | 'green_clean_p2'
     | 'green_clean_k2'
     | 'none';
