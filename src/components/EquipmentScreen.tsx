@@ -1,42 +1,65 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
+  ArrowUpCircle,
   Check,
-  Footprints,
-  Hand,
-  Shield,
+  Lock,
+  ShieldOff,
   Sparkles,
   X,
 } from 'lucide-react';
 import { soundFx } from '../audio/soundFx';
-import { BALL_TYPES, PLAYER_PINS, getBallById } from '../data/pins';
+import { PLAYER_PINS, getBallById } from '../data/pins';
 import {
+  EQUIPMENT_MAX_LEVEL,
+  RARITY_META,
   computePlayerEquipStats,
+  getEffectiveBallStats,
+  getEffectiveGearStats,
+  getEquipmentLevel,
   getGearById,
-  getGearCatalogBySlot,
+  getLevelFrameTheme,
+  getUnifiedEquipmentByCategory,
+  getUpgradeCostForLevel,
 } from '../data/progression';
 import {
   BallTypeId,
   EconomyState,
+  EquipmentInventoryState,
   EquipmentSlotType,
   EquippedLoadout,
   GearItem,
   GearSlotType,
+  UnifiedEquipmentEntry,
 } from '../types/game';
 import { useCutoutImage } from '../utils/chromaKey';
 import { CurrencyBar } from './CurrencyBar';
+import {
+  CATEGORY_LABELS,
+  EquipmentEntryVisual,
+  GearVisual,
+  ShoeArtwork,
+  UpgradeTicketIcon,
+} from './GearVisuals';
 import { BallAvatar } from './RankBadge';
 
 interface EquipmentScreenProps {
   loadout: EquippedLoadout;
-  ownedGearIds: string[];
+  inventory: EquipmentInventoryState;
   economy: EconomyState;
   nextHeartSec: number;
   onSelectBall: (ballId: BallTypeId) => void;
   onSelectGear: (slot: GearSlotType, gearId: string | null) => void;
+  onUpgradeEquipment: (
+    category: EquipmentSlotType,
+    id: string
+  ) => { previousLevel: number; newLevel: number; spentTickets: number } | null;
   onOpenHeartRecovery: () => void;
   onBack: () => void;
 }
+
+const CATEGORIES: EquipmentSlotType[] = ['ball', 'armSupporter', 'glove', 'shoes'];
 
 const SLOT_META: Record<
   EquipmentSlotType,
@@ -78,59 +101,27 @@ const SLOT_META: Record<
   },
 };
 
-const SlotGlyph: React.FC<{ slot: GearSlotType; equipped: GearItem | null }> = ({
-  slot,
-  equipped,
-}) => {
-  const color = equipped ? equipped.accentColor : '#64748B';
-  if (slot === 'glove') {
-    return <Hand className="w-7 h-7" style={{ color }} />;
+function formatEffectiveEntryStats(entry: UnifiedEquipmentEntry, level: number): string {
+  const lv = Math.max(1, level);
+  if (entry.ball) {
+    const s = getEffectiveBallStats(entry.ball, lv);
+    return `P+${s.powerBonus} C+${s.curveBonus} S+${s.speedBonus}`;
   }
-  if (slot === 'shoes') {
-    return <Footprints className="w-7 h-7" style={{ color }} />;
+  if (entry.gear) {
+    const s = getEffectiveGearStats(entry.gear, lv);
+    const parts: string[] = [];
+    if (entry.gear.slot === 'glove') {
+      if (s.curveBonus > 0) parts.push(`CRV+${s.curveBonus}`);
+      if (s.powerBonus > 0) parts.push(`PWR+${s.powerBonus}`);
+      if (s.speedBonus > 0) parts.push(`SPD+${s.speedBonus}`);
+    } else {
+      if (s.powerBonus > 0) parts.push(`PWR+${s.powerBonus}`);
+      if (s.curveBonus > 0) parts.push(`CRV+${s.curveBonus}`);
+      if (s.speedBonus > 0) parts.push(`SPD+${s.speedBonus}`);
+    }
+    return parts.join(' ') || 'BONUS +0';
   }
-  return <Shield className="w-7 h-7" style={{ color }} />;
-};
-
-const GearVisual: React.FC<{
-  slot: GearSlotType;
-  gear: GearItem | null;
-  className?: string;
-}> = ({ slot, gear, className = 'w-10 h-10' }) => {
-  const cutoutUrl = useCutoutImage(
-    gear?.imageUrl,
-    gear?.imageChroma ?? 'green_soft'
-  );
-  if (gear?.imageUrl) {
-    return (
-      <img
-        src={cutoutUrl ?? gear.imageUrl}
-        alt={gear.name}
-        referrerPolicy="no-referrer"
-        className={`${className} object-contain drop-shadow-[0_3px_6px_rgba(0,0,0,0.65)]`}
-      />
-    );
-  }
-  return <SlotGlyph slot={slot} equipped={gear} />;
-};
-
-function formatGearStatTag(gear: GearItem): string {
-  const parts: string[] = [];
-  if (gear.slot === 'glove') {
-    if (gear.curveBonus > 0) parts.push(`C+${gear.curveBonus}`);
-    if (gear.powerBonus > 0) parts.push(`P+${gear.powerBonus}`);
-    if (gear.speedBonus > 0) parts.push(`S+${gear.speedBonus}`);
-  } else {
-    if (gear.powerBonus > 0) parts.push(`P+${gear.powerBonus}`);
-    if (gear.curveBonus > 0) parts.push(`C+${gear.curveBonus}`);
-    if (gear.speedBonus > 0) parts.push(`S+${gear.speedBonus}`);
-  }
-  if (parts.length === 1) {
-    if (gear.powerBonus > 0) return `PWR +${gear.powerBonus}`;
-    if (gear.curveBonus > 0) return `CRV +${gear.curveBonus}`;
-    if (gear.speedBonus > 0) return `SPD +${gear.speedBonus}`;
-  }
-  return parts.join(' ') || 'BONUS +0';
+  return '';
 }
 
 const StatProgressBar: React.FC<{
@@ -142,13 +133,13 @@ const StatProgressBar: React.FC<{
 }> = ({ label, subLabel, value, barColor, textColor }) => (
   <div className="space-y-1">
     <div className="flex items-baseline justify-between gap-2">
-      <div className="flex items-baseline gap-1.5">
-        <span className={`font-display font-black text-xs tracking-wider ${textColor}`}>
+      <div className="flex items-baseline gap-1.5 min-w-0">
+        <span className={`font-display font-black text-xs tracking-wider shrink-0 ${textColor}`}>
           {label}
         </span>
-        <span className="text-[11px] font-bold text-slate-400">{subLabel}</span>
+        <span className="text-[11px] font-bold text-slate-400 truncate">{subLabel}</span>
       </div>
-      <div className="font-display font-black text-sm text-white tabular-nums">
+      <div className="font-display font-black text-sm text-white tabular-nums shrink-0">
         {value}
         <span className="text-[11px] font-bold text-slate-500 ml-0.5">/100</span>
       </div>
@@ -167,15 +158,19 @@ const StatProgressBar: React.FC<{
 
 export const EquipmentScreen: React.FC<EquipmentScreenProps> = ({
   loadout,
-  ownedGearIds,
+  inventory,
   economy,
   nextHeartSec,
   onSelectBall,
   onSelectGear,
+  onUpgradeEquipment,
   onOpenHeartRecovery,
   onBack,
 }) => {
-  const [activeSlotModal, setActiveSlotModal] = useState<EquipmentSlotType | null>(null);
+  const [activeCategory, setActiveCategory] = useState<EquipmentSlotType>('ball');
+  const [selectedEntry, setSelectedEntry] = useState<UnifiedEquipmentEntry | null>(null);
+  const [upgradeFlashKey, setUpgradeFlashKey] = useState<string | null>(null);
+  const catalogSectionRef = useRef<HTMLDivElement | null>(null);
 
   const heroPin = PLAYER_PINS[0];
   const heroPinCutout = useCutoutImage(heroPin.imageUrl, heroPin.imageChroma ?? 'blue');
@@ -185,37 +180,107 @@ export const EquipmentScreen: React.FC<EquipmentScreenProps> = ({
   const equippedShoes = useMemo(() => getGearById(loadout.shoesId), [loadout.shoesId]);
   const equippedArm = useMemo(() => getGearById(loadout.armSupporterId), [loadout.armSupporterId]);
 
-  const stats = useMemo(() => computePlayerEquipStats(loadout), [loadout]);
+  const ballLevel = getEquipmentLevel(inventory, 'ball', equippedBall.id) || 1;
+  const gloveLevel = equippedGlove
+    ? getEquipmentLevel(inventory, 'glove', equippedGlove.id) || 1
+    : 0;
+  const shoesLevel = equippedShoes
+    ? getEquipmentLevel(inventory, 'shoes', equippedShoes.id) || 1
+    : 0;
+  const armLevel = equippedArm
+    ? getEquipmentLevel(inventory, 'armSupporter', equippedArm.id) || 1
+    : 0;
+
+  const stats = useMemo(
+    () => computePlayerEquipStats(loadout, inventory),
+    [loadout, inventory]
+  );
+
+  const categoryCounts = useMemo(() => {
+    const out: Record<EquipmentSlotType, { owned: number; total: number }> = {
+      ball: { owned: 0, total: 0 },
+      armSupporter: { owned: 0, total: 0 },
+      glove: { owned: 0, total: 0 },
+      shoes: { owned: 0, total: 0 },
+    };
+    for (const cat of CATEGORIES) {
+      const entries = getUnifiedEquipmentByCategory(cat);
+      out[cat] = {
+        owned: entries.filter((e) => getEquipmentLevel(inventory, cat, e.id) >= 1).length,
+        total: entries.length,
+      };
+    }
+    return out;
+  }, [inventory]);
+
+  const activeEntries = useMemo(
+    () => getUnifiedEquipmentByCategory(activeCategory),
+    [activeCategory]
+  );
+
+  const focusCategory = (cat: EquipmentSlotType) => {
+    soundFx.playTap();
+    setActiveCategory(cat);
+    catalogSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const isEntryEquipped = (entry: UnifiedEquipmentEntry): boolean => {
+    if (entry.category === 'ball') return loadout.ballId === entry.id;
+    if (entry.category === 'armSupporter') return loadout.armSupporterId === entry.id;
+    if (entry.category === 'glove') return loadout.gloveId === entry.id;
+    return loadout.shoesId === entry.id;
+  };
 
   const renderGearSlotBox = (
     slot: GearSlotType,
-    gear: GearItem | null
+    gear: GearItem | null,
+    level: number
   ) => {
     const meta = SLOT_META[slot];
+    const frameTheme = getLevelFrameTheme(level || 1);
+    const gearStats = gear ? getEffectiveGearStats(gear, level || 1) : null;
+    const statTag = gearStats
+      ? [
+          gearStats.powerBonus > 0 ? `PWR+${gearStats.powerBonus}` : '',
+          gearStats.curveBonus > 0 ? `CRV+${gearStats.curveBonus}` : '',
+          gearStats.speedBonus > 0 ? `SPD+${gearStats.speedBonus}` : '',
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : '初期値 10';
+
     return (
       <button
         type="button"
-        onClick={() => {
-          soundFx.playTap();
-          setActiveSlotModal(slot);
-        }}
-        className={`w-full min-h-[116px] px-1.5 py-2 rounded-2xl bg-slate-900/95 border transition-all text-left flex flex-col justify-between shadow-lg hover:brightness-110 active:scale-[0.98] cursor-pointer ${
-          gear ? meta.borderClass : 'border-slate-700/80'
-        }`}
+        onClick={() => focusCategory(slot)}
+        className={`w-full min-h-[116px] px-1.5 py-2 rounded-2xl bg-gradient-to-b ${
+          gear ? frameTheme.bgClass : 'from-slate-900/95 to-slate-950/95'
+        } border ${
+          gear ? frameTheme.borderClass : 'border-slate-700/80'
+        } transition-all text-left flex flex-col justify-between shadow-lg hover:brightness-110 active:scale-[0.98] cursor-pointer relative`}
       >
-        <div
-          className={`text-center font-bold whitespace-nowrap tracking-tight ${
-            slot === 'armSupporter' ? 'text-[10px] sm:text-[11px]' : 'text-[11px]'
-          } ${meta.accentText}`}
-        >
-          {meta.label}
+        <div className="flex items-center justify-between gap-1 px-0.5">
+          <span
+            className={`font-bold whitespace-nowrap tracking-tight truncate ${
+              slot === 'armSupporter' ? 'text-[10px]' : 'text-[11px]'
+            } ${meta.accentText}`}
+          >
+            {meta.label}
+          </span>
+          {gear && (
+            <span
+              className={`px-1 py-0.5 rounded border font-display font-black text-[9px] leading-none tabular-nums shrink-0 ${frameTheme.badgeClass}`}
+            >
+              Lv.{level}
+            </span>
+          )}
         </div>
 
         <div className="my-1 flex-1 flex items-center justify-center">
           <div
             className={`w-12 h-12 rounded-xl border flex items-center justify-center ${
               gear
-                ? `${meta.glowClass} ${meta.borderClass}`
+                ? `${meta.glowClass} ${frameTheme.borderClass}`
                 : 'bg-slate-950/80 border-dashed border-slate-700'
             }`}
           >
@@ -231,13 +296,16 @@ export const EquipmentScreen: React.FC<EquipmentScreenProps> = ({
           <div className="text-[10.5px] font-bold text-white leading-tight line-clamp-2">
             {gear ? gear.name : '未装備'}
           </div>
-          <div className="font-display text-[10px] font-bold text-slate-300 tabular-nums mt-0.5 whitespace-nowrap">
-            {gear ? formatGearStatTag(gear) : '初期値 10'}
+          <div className="font-display text-[9.5px] font-bold text-slate-300 tabular-nums mt-0.5 whitespace-nowrap">
+            {statTag}
           </div>
         </div>
       </button>
     );
   };
+
+  const equippedBallEffective = getEffectiveBallStats(equippedBall, ballLevel);
+  const ballFrameTheme = getLevelFrameTheme(ballLevel);
 
   return (
     <div className="min-h-[100dvh] flex flex-col bg-[#090F1D] text-white max-w-md mx-auto">
@@ -258,12 +326,21 @@ export const EquipmentScreen: React.FC<EquipmentScreenProps> = ({
 
           <div className="text-center min-w-0">
             <div className="font-display text-[10px] font-black tracking-[0.2em] text-sky-400 uppercase">
-              EQUIPMENT LOADOUT
+              EQUIPMENT &amp; UPGRADE
             </div>
-            <h1 className="text-base font-bold text-white leading-tight">装備</h1>
+            <h1 className="text-base font-bold text-white leading-tight">装備・強化</h1>
           </div>
 
-          <div className="w-14 shrink-0" aria-hidden="true" />
+          {/* Upgrade Tickets Balance */}
+          <div
+            className="min-h-[38px] px-2.5 rounded-xl bg-sky-950/75 border border-cyan-400/50 flex items-center gap-1.5 shrink-0"
+            title="強化チケット保有数"
+          >
+            <UpgradeTicketIcon className="w-4 h-4 shrink-0" />
+            <span className="font-display font-black text-xs text-cyan-200 tabular-nums">
+              {inventory.upgradeTickets}
+            </span>
+          </div>
         </div>
 
         <CurrencyBar
@@ -275,10 +352,9 @@ export const EquipmentScreen: React.FC<EquipmentScreenProps> = ({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 overflow-y-auto px-3 py-3 space-y-3 bg-[#0D1528]">
+      <main className="flex-1 overflow-y-auto px-3 py-3 pb-8 space-y-3 bg-[#0D1528]">
         {/* 4 Corner Equipment Grid Around Center Self-Team Pin */}
         <div className="relative rounded-3xl bg-gradient-to-b from-slate-900 via-[#0E1930] to-slate-950 border border-slate-700/80 p-3 shadow-xl overflow-hidden">
-          {/* Subtle stadium spotlight radial */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0"
@@ -289,13 +365,13 @@ export const EquipmentScreen: React.FC<EquipmentScreenProps> = ({
           />
 
           <div className="relative z-10 grid grid-cols-12 gap-2 items-center">
-            {/* Left Column: Top-Left = Glove, Bottom-Left = Shoes */}
+            {/* Left Column: Glove & Shoes */}
             <div className="col-span-4 space-y-2.5">
-              {renderGearSlotBox('glove', equippedGlove)}
-              {renderGearSlotBox('shoes', equippedShoes)}
+              {renderGearSlotBox('glove', equippedGlove, gloveLevel)}
+              {renderGearSlotBox('shoes', equippedShoes, shoesLevel)}
             </div>
 
-            {/* Center Showcase: Self-Team Pin Image */}
+            {/* Center Showcase */}
             <div className="col-span-4 flex flex-col items-center justify-center py-2">
               <div className="relative w-full aspect-[3/5] max-w-[126px] flex items-end justify-center">
                 <div
@@ -313,19 +389,22 @@ export const EquipmentScreen: React.FC<EquipmentScreenProps> = ({
               </div>
             </div>
 
-            {/* Right Column: Top-Right = Ball, Bottom-Right = Arm Supporter */}
+            {/* Right Column: Ball & Arm Supporter */}
             <div className="col-span-4 space-y-2.5">
-              {/* Top-Right: Ball Slot */}
               <button
                 type="button"
-                onClick={() => {
-                  soundFx.playTap();
-                  setActiveSlotModal('ball');
-                }}
-                className="w-full min-h-[116px] px-1.5 py-2 rounded-2xl bg-slate-900/95 border border-sky-400/55 transition-all text-left flex flex-col justify-between shadow-lg hover:brightness-110 active:scale-[0.98] cursor-pointer"
+                onClick={() => focusCategory('ball')}
+                className={`w-full min-h-[116px] px-1.5 py-2 rounded-2xl bg-gradient-to-b ${ballFrameTheme.bgClass} border ${ballFrameTheme.borderClass} transition-all text-left flex flex-col justify-between shadow-lg hover:brightness-110 active:scale-[0.98] cursor-pointer`}
               >
-                <div className="text-center text-[11px] font-bold text-sky-300 whitespace-nowrap">
-                  ボール
+                <div className="flex items-center justify-between gap-1 px-0.5">
+                  <span className="text-[11px] font-bold text-sky-300 whitespace-nowrap">
+                    ボール
+                  </span>
+                  <span
+                    className={`px-1 py-0.5 rounded border font-display font-black text-[9px] leading-none tabular-nums ${ballFrameTheme.badgeClass}`}
+                  >
+                    Lv.{ballLevel}
+                  </span>
                 </div>
 
                 <div className="my-1 flex-1 flex items-center justify-center">
@@ -337,29 +416,30 @@ export const EquipmentScreen: React.FC<EquipmentScreenProps> = ({
                     {equippedBall.name}
                   </div>
                   <div className="font-display text-[9px] font-bold text-sky-300 tabular-nums tracking-tight whitespace-nowrap mt-0.5">
-                    P+{equippedBall.powerBonus} C+{equippedBall.curveBonus} S+{equippedBall.speedBonus}
+                    P+{equippedBallEffective.powerBonus} C+{equippedBallEffective.curveBonus} S+
+                    {equippedBallEffective.speedBonus}
                   </div>
                 </div>
               </button>
 
-              {renderGearSlotBox('armSupporter', equippedArm)}
+              {renderGearSlotBox('armSupporter', equippedArm, armLevel)}
             </div>
           </div>
         </div>
 
         {/* User Stats Panel (0 to 100) */}
-        <div className="rounded-2xl bg-slate-900/95 border border-slate-700/80 p-4 space-y-3 shadow-lg">
+        <div className="rounded-2xl bg-slate-900/95 border border-slate-700/80 p-3.5 space-y-2.5 shadow-lg">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-bold text-white">プレイヤー能力（装備合計）</h2>
+              <h2 className="text-sm font-bold text-white">プレイヤー能力（装備・強化合計）</h2>
               <p className="text-[11px] text-slate-400">
-                初期値 オール10 · ボール＆ギア装着で最大100まで強化
+                初期値10 · 装備装着＆強化チケットで最大100まで育成
               </p>
             </div>
             <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
           </div>
 
-          <div className="space-y-2.5 pt-0.5">
+          <div className="space-y-2 pt-0.5">
             <StatProgressBar
               label="POWER"
               subLabel="アームサポーター / グローブ / ボール"
@@ -384,173 +464,457 @@ export const EquipmentScreen: React.FC<EquipmentScreenProps> = ({
           </div>
         </div>
 
-        {/* Equipped Ball Trajectory & Bonus Note */}
-        <div className="rounded-2xl bg-slate-900/75 border border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <BallAvatar ball={equippedBall} size="sm" />
-            <div className="min-w-0">
-              <div className="text-xs font-bold text-white truncate">
-                装備ボール：{equippedBall.name}
-              </div>
-              <div className="font-display text-[10.5px] font-bold text-sky-300 tabular-nums truncate mt-0.5">
-                PWR +{equippedBall.powerBonus} · CRV +{equippedBall.curveBonus} · SPD +{equippedBall.speedBonus}
-              </div>
-              <div className="text-[10.5px] text-slate-400 truncate">
-                {equippedBall.trailDesc}
-              </div>
+        {/* 4-Category Equipment Collection & Upgrade Browser */}
+        <section ref={catalogSectionRef} className="space-y-2.5 scroll-mt-2">
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <div>
+              <h2 className="text-sm font-black text-white">
+                装備コレクション・強化
+              </h2>
+              <p className="text-[11px] text-slate-400">
+                未所持装備はシルエット表示 · タップで詳細＆レベルアップ
+              </p>
+            </div>
+            <div className="flex items-center gap-1 text-xs font-bold text-cyan-300 tabular-nums shrink-0">
+              <UpgradeTicketIcon className="w-4 h-4" />
+              <span>{inventory.upgradeTickets}枚</span>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              soundFx.playTap();
-              setActiveSlotModal('ball');
-            }}
-            className="min-h-[36px] px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-bold text-white shrink-0 cursor-pointer"
-          >
-            変更
-          </button>
-        </div>
-      </main>
 
-      {/* Slot Selection Sheet / Modal (4-column image + name grid, no ability descriptions) */}
-      {activeSlotModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-t-3xl sm:rounded-3xl max-h-[82dvh] flex flex-col shadow-2xl overflow-hidden text-white">
-            <div className="px-4 py-3.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between shrink-0">
-              <h3 className="text-base font-bold">
-                {SLOT_META[activeSlotModal].label}を選択
-              </h3>
+          {/* 4 Category Switcher Tabs */}
+          <div className="grid grid-cols-4 gap-1.5">
+            {CATEGORIES.map((cat) => {
+              const active = activeCategory === cat;
+              const counts = categoryCounts[cat];
+              const shortTabLabel =
+                cat === 'armSupporter'
+                  ? 'サポーター'
+                  : CATEGORY_LABELS[cat];
+
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => {
+                    soundFx.playTap();
+                    setActiveCategory(cat);
+                  }}
+                  className={`min-h-[46px] px-1.5 py-1.5 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center ${
+                    active
+                      ? 'bg-sky-600/25 border-sky-400 text-white shadow-[0_0_12px_rgba(56,189,248,0.28)]'
+                      : 'bg-slate-900/90 border-slate-800 text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                  }`}
+                >
+                  <span className="text-[11px] font-bold leading-tight whitespace-nowrap">
+                    {shortTabLabel}
+                  </span>
+                  <span className="font-display font-bold text-[10px] tabular-nums mt-0.5 text-slate-300">
+                    {counts.owned}/{counts.total}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Unequip Button for Gear Slots */}
+          {activeCategory !== 'ball' && (() => {
+            const slot = activeCategory as GearSlotType;
+            const currentId =
+              slot === 'armSupporter'
+                ? loadout.armSupporterId
+                : slot === 'glove'
+                ? loadout.gloveId
+                : loadout.shoesId;
+            if (!currentId) return null;
+            return (
               <button
                 type="button"
                 onClick={() => {
                   soundFx.playTap();
-                  setActiveSlotModal(null);
+                  onSelectGear(slot, null);
                 }}
-                aria-label="閉じる"
-                className="min-h-[44px] min-w-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-white cursor-pointer"
+                className="w-full min-h-[38px] rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-300 flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <ShieldOff className="w-3.5 h-3.5 text-slate-400" />
+                <span>装備中の{CATEGORY_LABELS[slot]}を外す</span>
               </button>
-            </div>
+            );
+          })()}
 
-            <div className="flex-1 overflow-y-auto p-3 space-y-3">
-              {activeSlotModal === 'ball' ? (
-                <div className="grid grid-cols-4 gap-2">
-                  {BALL_TYPES.map((ball) => {
-                    const active = ball.id === loadout.ballId;
-                    return (
-                      <button
-                        key={ball.id}
-                        type="button"
-                        onClick={() => {
-                          soundFx.playEquip();
-                          onSelectBall(ball.id);
-                          setActiveSlotModal(null);
-                        }}
-                        className={`relative min-h-[88px] p-2 rounded-2xl border flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                          active
-                            ? 'bg-sky-950/75 border-sky-400 ring-1 ring-sky-400/60'
-                            : 'bg-slate-950/75 border-slate-800 hover:border-slate-600'
-                        }`}
+          {/* Equipment Grid (3 Columns) */}
+          <div className="grid grid-cols-3 gap-2">
+            {activeEntries.map((entry) => {
+              const level = getEquipmentLevel(inventory, entry.category, entry.id);
+              const owned = level >= 1;
+              const equipped = owned && isEntryEquipped(entry);
+              const frameTheme = getLevelFrameTheme(owned ? level : 1);
+              const rarityMeta = RARITY_META[entry.rarity];
+              const statLine = owned
+                ? formatEffectiveEntryStats(entry, level)
+                : '宝箱で獲得';
+
+              return (
+                <button
+                  key={entry.key}
+                  type="button"
+                  onClick={() => {
+                    soundFx.playTap();
+                    setSelectedEntry(entry);
+                  }}
+                  className={`relative min-h-[128px] p-2 rounded-2xl border-2 text-left flex flex-col justify-between transition-all cursor-pointer active:scale-[0.98] ${
+                    owned
+                      ? `bg-gradient-to-b ${frameTheme.bgClass} ${frameTheme.borderClass} ${frameTheme.glowClass}`
+                      : 'bg-slate-950/90 border-slate-800/90 opacity-85 hover:border-slate-700'
+                  } ${equipped ? 'ring-2 ring-sky-400/75' : ''}`}
+                >
+                  {/* Top Row: Rarity + Level or Lock */}
+                  <div className="flex items-center justify-between gap-1">
+                    <span
+                      className={`font-display font-black text-[8.5px] tracking-wider uppercase truncate ${
+                        owned ? rarityMeta.textClass : 'text-slate-500'
+                      }`}
+                    >
+                      {rarityMeta.shortLabel}
+                    </span>
+
+                    {owned ? (
+                      <span
+                        className={`px-1 py-0.5 rounded border font-display font-black text-[9px] leading-none tabular-nums shrink-0 ${frameTheme.badgeClass}`}
                       >
-                        <BallAvatar ball={ball} size="lg" showCheck={active} />
-                        <span className="text-[11px] font-bold text-white leading-tight text-center line-clamp-2">
-                          {ball.name}
-                        </span>
-                      </button>
-                    );
-                  })}
+                        {level >= EQUIPMENT_MAX_LEVEL ? 'MAX' : `Lv.${level}`}
+                      </span>
+                    ) : (
+                      <Lock className="w-3 h-3 text-slate-600 shrink-0" />
+                    )}
+                  </div>
+
+                  {/* Visual / Silhouette */}
+                  <div className="my-1.5 flex items-center justify-center">
+                    <div
+                      className={`w-12 h-12 rounded-xl border flex items-center justify-center relative ${
+                        owned
+                          ? 'bg-slate-950/75 border-white/15'
+                          : 'bg-slate-950 border-slate-800/80'
+                      }`}
+                    >
+                      <EquipmentEntryVisual
+                        entry={entry}
+                        size="md"
+                        silhouette={!owned}
+                        showCheck={equipped}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Name & Stat Line */}
+                  <div className="text-center leading-tight space-y-0.5">
+                    <div
+                      className={`text-[10.5px] font-bold leading-tight line-clamp-2 ${
+                        owned ? 'text-white' : 'text-slate-500'
+                      }`}
+                    >
+                      {owned ? entry.name : '？？？'}
+                    </div>
+                    <div
+                      className={`font-display text-[9px] font-bold tabular-nums whitespace-nowrap truncate ${
+                        owned ? 'text-sky-300' : 'text-slate-600'
+                      }`}
+                    >
+                      {statLine}
+                    </div>
+                  </div>
+
+                  {equipped && (
+                    <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-sky-500 text-slate-950 font-display font-black text-[8.5px] leading-none shadow">
+                      装備中
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      </main>
+
+      {/* Equipment Detail & Level-Up Modal */}
+      {selectedEntry && (() => {
+        const level = getEquipmentLevel(inventory, selectedEntry.category, selectedEntry.id);
+        const owned = level >= 1;
+        const isMax = level >= EQUIPMENT_MAX_LEVEL;
+        const equipped = owned && isEntryEquipped(selectedEntry);
+        const frameTheme = getLevelFrameTheme(owned ? level : 1);
+        const nextFrameTheme = getLevelFrameTheme(Math.min(EQUIPMENT_MAX_LEVEL, level + 1));
+        const rarityMeta = RARITY_META[selectedEntry.rarity];
+        const upgradeCost = owned ? getUpgradeCostForLevel(level) : null;
+        const canAffordUpgrade =
+          upgradeCost !== null && inventory.upgradeTickets >= upgradeCost;
+
+        const currentStats = selectedEntry.ball
+          ? getEffectiveBallStats(selectedEntry.ball, owned ? level : 1)
+          : selectedEntry.gear
+          ? getEffectiveGearStats(selectedEntry.gear, owned ? level : 1)
+          : { powerBonus: 0, curveBonus: 0, speedBonus: 0 };
+
+        const nextStats =
+          owned && !isMax
+            ? selectedEntry.ball
+              ? getEffectiveBallStats(selectedEntry.ball, level + 1)
+              : selectedEntry.gear
+              ? getEffectiveGearStats(selectedEntry.gear, level + 1)
+              : currentStats
+            : null;
+
+        const isFlashing = upgradeFlashKey === selectedEntry.key;
+
+        return (
+          <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <div className="w-full max-w-md bg-[#0B1224] border border-slate-700 rounded-t-3xl sm:rounded-3xl max-h-[88dvh] flex flex-col shadow-2xl overflow-hidden text-white">
+              {/* Modal Header */}
+              <div className="px-4 py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between shrink-0">
+                <div>
+                  <div className="font-display text-[10px] font-black tracking-[0.16em] text-sky-400 uppercase">
+                    {CATEGORY_LABELS[selectedEntry.category]} · {rarityMeta.shortLabel}
+                  </div>
+                  <h3 className="text-base font-black text-white leading-tight">
+                    {owned ? selectedEntry.name : '未所持の装備（シルエット）'}
+                  </h3>
                 </div>
-              ) : (() => {
-                const slot = activeSlotModal as GearSlotType;
-                const currentId =
-                  slot === 'armSupporter'
-                    ? loadout.armSupporterId
-                    : slot === 'glove'
-                    ? loadout.gloveId
-                    : loadout.shoesId;
-                const slotCatalog = getGearCatalogBySlot(slot);
-                const ownedItems = slotCatalog.filter((item) => ownedGearIds.includes(item.id));
 
-                return (
-                  <>
-                    <div className="grid grid-cols-4 gap-2">
-                      {/* Unequipped option */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          soundFx.playTap();
-                          onSelectGear(slot, null);
-                          setActiveSlotModal(null);
-                        }}
-                        className={`relative min-h-[88px] p-2 rounded-2xl border flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                          currentId === null
-                            ? 'bg-slate-800 border-sky-400 ring-1 ring-sky-400/60'
-                            : 'bg-slate-950/75 border-slate-800 hover:border-slate-600'
-                        }`}
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playTap();
+                    setSelectedEntry(null);
+                  }}
+                  aria-label="閉じる"
+                  className="min-h-[42px] min-w-[42px] rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-white cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                {/* Visual Showcase inside Level Decorative Frame */}
+                <div
+                  key={`${selectedEntry.key}-${level}`}
+                  className={`rounded-3xl border-2 p-4 text-center space-y-2.5 ${
+                    owned
+                      ? `bg-gradient-to-b ${frameTheme.bgClass} ${frameTheme.borderClass} ${frameTheme.glowClass}`
+                      : 'bg-slate-950 border-slate-800'
+                  } ${isFlashing ? 'animate-level-up' : ''}`}
+                >
+                  <div className="flex items-center justify-between text-xs font-bold">
+                    <span className={owned ? rarityMeta.textClass : 'text-slate-500'}>
+                      {rarityMeta.label}（{rarityMeta.shortLabel}）
+                    </span>
+                    {owned ? (
+                      <span
+                        className={`px-2 py-0.5 rounded-md border font-display font-black text-[11px] tabular-nums ${frameTheme.badgeClass}`}
                       >
-                        <div className="w-11 h-11 rounded-xl bg-slate-900 border border-dashed border-slate-700 flex items-center justify-center shrink-0">
-                          <SlotGlyph slot={slot} equipped={null} />
-                        </div>
-                        <span className="text-[11px] font-bold text-slate-200 leading-tight text-center">
-                          未装備
-                        </span>
-                        {currentId === null && (
-                          <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-sky-500 text-white flex items-center justify-center shadow">
-                            <Check className="w-2.5 h-2.5 stroke-[3]" />
-                          </span>
-                        )}
-                      </button>
+                        Lv.{level} · {frameTheme.frameName}
+                      </span>
+                    ) : (
+                      <span className="font-display font-bold text-slate-500 text-[11px]">
+                        未所持
+                      </span>
+                    )}
+                  </div>
 
-                      {ownedItems.map((item) => {
-                        const active = currentId === item.id;
+                  <div className="w-24 h-24 mx-auto rounded-2xl bg-slate-950/80 border border-white/10 flex items-center justify-center">
+                    {selectedEntry.category === 'shoes' && !owned ? (
+                      <ShoeArtwork
+                        shoeId={selectedEntry.id}
+                        accentColor={selectedEntry.accentColor}
+                        className="w-16 h-16"
+                        silhouette
+                      />
+                    ) : (
+                      <EquipmentEntryVisual
+                        entry={selectedEntry}
+                        size="xl"
+                        silhouette={!owned}
+                      />
+                    )}
+                  </div>
+
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    {owned
+                      ? selectedEntry.description
+                      : 'ストアの宝箱（ノーマル・シルバー・ゴールド）やトーナメント優勝で獲得すると詳細と能力が解放されます！'}
+                  </p>
+                </div>
+
+                {/* Stats & Level-Up Preview (when Owned) */}
+                {owned && (
+                  <div className="rounded-2xl bg-slate-900/95 border border-slate-800 p-3.5 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="text-xs font-black text-white flex items-center gap-1.5">
+                        <ArrowUpCircle className="w-4 h-4 text-cyan-400" />
+                        <span>装備強化</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 font-display font-black text-xs tabular-nums">
+                        <span className="text-slate-200">Lv.{level}</span>
+                        {!isMax ? (
+                          <>
+                            <ArrowRight className="w-3.5 h-3.5 text-amber-300" />
+                            <span className="text-amber-300">
+                              Lv.{level + 1}（{nextFrameTheme.frameName}）
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-fuchsia-300 ml-1">MAX LEVEL</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Stat Comparison Rows */}
+                    <div className="grid grid-cols-3 gap-2 text-center tabular-nums">
+                      {(
+                        [
+                          { label: 'POWER', val: currentStats.powerBonus, next: nextStats?.powerBonus, color: 'text-rose-300' },
+                          { label: 'CURVE', val: currentStats.curveBonus, next: nextStats?.curveBonus, color: 'text-purple-300' },
+                          { label: 'SPEED', val: currentStats.speedBonus, next: nextStats?.speedBonus, color: 'text-sky-300' },
+                        ] as const
+                      ).map((row) => {
+                        const diff = row.next !== undefined ? row.next - row.val : 0;
                         return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => {
-                              soundFx.playEquip();
-                              onSelectGear(slot, item.id);
-                              setActiveSlotModal(null);
-                            }}
-                            className={`relative min-h-[88px] p-2 rounded-2xl border flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                              active
-                                ? 'bg-sky-950/75 border-sky-400 ring-1 ring-sky-400/60'
-                                : 'bg-slate-950/75 border-slate-800 hover:border-slate-600'
-                            }`}
+                          <div
+                            key={row.label}
+                            className="rounded-xl bg-slate-950/85 border border-slate-800 p-2"
                           >
-                            <div className="w-11 h-11 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center shrink-0 overflow-hidden">
-                              <GearVisual slot={slot} gear={item} className="w-10 h-10" />
+                            <div className={`font-display text-[10px] font-black ${row.color}`}>
+                              {row.label}
                             </div>
-                            <span className="text-[11px] font-bold text-white leading-tight text-center line-clamp-2">
-                              {item.name}
-                            </span>
-                            <span className={`font-display text-[9.5px] font-bold tabular-nums leading-none ${SLOT_META[slot].accentText}`}>
-                              {formatGearStatTag(item)}
-                            </span>
-                            {active && (
-                              <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-sky-500 text-white flex items-center justify-center shadow">
-                                <Check className="w-2.5 h-2.5 stroke-[3]" />
-                              </span>
+                            <div className="font-display font-black text-sm text-white mt-0.5">
+                              +{row.val}
+                            </div>
+                            {diff > 0 && (
+                              <div className="font-display font-black text-[10px] text-emerald-300">
+                                → +{row.next} (+{diff})
+                              </div>
                             )}
-                          </button>
+                          </div>
                         );
                       })}
                     </div>
 
-                    {ownedItems.length === 0 && (
-                      <div className="rounded-2xl bg-slate-950/65 border border-dashed border-slate-700 p-3 text-center text-xs font-bold text-slate-400">
-                        所持している{SLOT_META[slot].label}はありません
+                    {/* Ticket Cost vs Owned */}
+                    {!isMax && upgradeCost !== null ? (
+                      <div className="rounded-xl bg-slate-950/75 border border-slate-800 px-3 py-2 flex items-center justify-between text-xs tabular-nums">
+                        <div className="flex items-center gap-1.5 text-slate-300 font-bold">
+                          <UpgradeTicketIcon className="w-4 h-4 shrink-0" />
+                          <span>必要チケット：{upgradeCost}枚</span>
+                        </div>
+                        <span
+                          className={`font-display font-black ${
+                            canAffordUpgrade ? 'text-cyan-300' : 'text-rose-400'
+                          }`}
+                        >
+                          所持 {inventory.upgradeTickets}枚
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="rounded-xl bg-fuchsia-950/40 border border-fuchsia-400/40 px-3 py-2 text-center text-xs font-bold text-fuchsia-200">
+                        最大レベル（Lv.5 ダイヤモンド枠）に到達しています！
                       </div>
                     )}
-                  </>
-                );
-              })()}
+
+                    <button
+                      type="button"
+                      disabled={isMax || !canAffordUpgrade}
+                      onClick={() => {
+                        const res = onUpgradeEquipment(selectedEntry.category, selectedEntry.id);
+                        if (!res) return;
+                        soundFx.playEquipmentLevelUp(res.newLevel);
+                        setUpgradeFlashKey(selectedEntry.key);
+                        window.setTimeout(() => {
+                          setUpgradeFlashKey((prev) =>
+                            prev === selectedEntry.key ? null : prev
+                          );
+                        }, 600);
+                      }}
+                      className={`w-full min-h-[48px] px-4 rounded-2xl font-black text-sm flex items-center justify-center gap-2 transition-all ${
+                        isMax
+                          ? 'bg-slate-800 text-slate-400 border border-slate-700 cursor-not-allowed'
+                          : canAffordUpgrade
+                          ? 'bg-gradient-to-b from-cyan-300 via-sky-400 to-blue-600 hover:from-cyan-200 hover:to-blue-500 text-slate-950 shadow-[0_4px_0_#1E3A8A] active:translate-y-[1px] cursor-pointer'
+                          : 'bg-slate-900 text-slate-500 border border-slate-700 cursor-not-allowed'
+                      }`}
+                    >
+                      <ArrowUpCircle className="w-4 h-4 shrink-0" />
+                      <span>
+                        {isMax
+                          ? 'レベル最大 (MAX)'
+                          : canAffordUpgrade
+                          ? `強化する（チケット ${upgradeCost}枚消費）`
+                          : `強化チケットが不足（あと${(upgradeCost ?? 0) - inventory.upgradeTickets}枚）`}
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Modal Footer: Equip / Unequip */}
+              <div className="p-3.5 bg-slate-950 border-t border-slate-800 flex items-center gap-2 shrink-0">
+                {owned ? (
+                  selectedEntry.category === 'ball' ? (
+                    <button
+                      type="button"
+                      disabled={equipped}
+                      onClick={() => {
+                        soundFx.playEquip();
+                        onSelectBall(selectedEntry.id as BallTypeId);
+                        setSelectedEntry(null);
+                      }}
+                      className={`flex-1 min-h-[48px] rounded-2xl font-black text-sm flex items-center justify-center gap-1.5 transition-all ${
+                        equipped
+                          ? 'bg-emerald-950/75 border border-emerald-500/60 text-emerald-300 cursor-default'
+                          : 'bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 shadow-[0_3px_0_#92400E] cursor-pointer'
+                      }`}
+                    >
+                      <Check className="w-4 h-4" />
+                      <span>{equipped ? '現在装備中' : 'このボールを装備する'}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const slot = selectedEntry.category as GearSlotType;
+                        if (equipped) {
+                          soundFx.playTap();
+                          onSelectGear(slot, null);
+                        } else {
+                          soundFx.playEquip();
+                          onSelectGear(slot, selectedEntry.id);
+                        }
+                        setSelectedEntry(null);
+                      }}
+                      className={`flex-1 min-h-[48px] rounded-2xl font-black text-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                        equipped
+                          ? 'bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200'
+                          : 'bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 shadow-[0_3px_0_#92400E]'
+                      }`}
+                    >
+                      <Check className="w-4 h-4" />
+                      <span>{equipped ? '装備を外す' : 'この装備を装着する'}</span>
+                    </button>
+                  )
+                ) : (
+                  <button
+                    type="button"
+                    disabled
+                    className="flex-1 min-h-[48px] rounded-2xl bg-slate-900 border border-slate-800 text-slate-500 font-bold text-xs flex items-center justify-center gap-1.5 cursor-not-allowed"
+                  >
+                    <Lock className="w-4 h-4" />
+                    <span>未所持のため装備・強化できません</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 };

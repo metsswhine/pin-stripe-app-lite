@@ -1,16 +1,27 @@
 import {
+  BallProfile,
   BallTypeId,
+  ChestDropTable,
+  ChestHistoryEntry,
+  ChestOpenResult,
+  ChestOpenSource,
+  ChestTypeId,
   DailyRewardDef,
   EconomyState,
+  EquipmentInventoryState,
+  EquipmentSlotType,
+  EquipmentStatsDelta,
   EquippedLoadout,
   GearItem,
+  GearRarity,
   GearSlotType,
   MatchRewardResult,
   OpponentTeam,
   PlayerEquipStats,
   TeamSide,
+  UnifiedEquipmentEntry,
 } from '../types/game';
-import { getBallById } from './pins';
+import { BALL_TYPES, getBallById, loadTeamSetupFromStorage } from './pins';
 
 export const MAX_HEARTS = 7;
 export const HEART_REGEN_MS = 5 * 60 * 1000; // 5 minutes per 1 heart
@@ -19,11 +30,167 @@ export const RUBY_HEART_REFILL_COST = 10;
 const LOADOUT_STORAGE_KEY = 'pin_strike_loadout_v1';
 const OWNED_GEAR_STORAGE_KEY = 'pin_strike_owned_gear_v1';
 const ECONOMY_STORAGE_KEY = 'pin_strike_economy_v1';
+const INVENTORY_STORAGE_KEY = 'pin_strike_inventory_v1';
+
+// ---------- Equipment Level-Up & Frame Configuration ----------
+
+export const EQUIPMENT_MAX_LEVEL = 5;
+
+export const UPGRADE_TICKET_COSTS: Record<number, number> = {
+  1: 1, // Lv.1 -> Lv.2
+  2: 2, // Lv.2 -> Lv.3
+  3: 3, // Lv.3 -> Lv.4
+  4: 4, // Lv.4 -> Lv.5
+};
+
+export interface LevelFrameTheme {
+  level: number;
+  label: string;
+  frameName: string;
+  borderClass: string;
+  bgClass: string;
+  badgeClass: string;
+  glowClass: string;
+  accentHex: string;
+}
+
+export const LEVEL_FRAME_THEMES: Record<number, LevelFrameTheme> = {
+  1: {
+    level: 1,
+    label: 'Lv.1',
+    frameName: '通常枠',
+    borderClass: 'border-slate-600/85',
+    bgClass: 'from-slate-900/95 to-slate-950/95',
+    badgeClass: 'bg-slate-700 text-slate-100 border-slate-500/60',
+    glowClass: 'shadow-md',
+    accentHex: '#94A3B8',
+  },
+  2: {
+    level: 2,
+    label: 'Lv.2',
+    frameName: 'シルバー枠',
+    borderClass: 'border-slate-300/85',
+    bgClass: 'from-slate-700/45 via-slate-900/95 to-slate-950/95',
+    badgeClass: 'bg-gradient-to-b from-slate-200 to-slate-400 text-slate-950 border-white/70',
+    glowClass: 'shadow-[0_0_12px_rgba(203,213,225,0.28)]',
+    accentHex: '#E2E8F0',
+  },
+  3: {
+    level: 3,
+    label: 'Lv.3',
+    frameName: 'ゴールド枠',
+    borderClass: 'border-amber-400/90',
+    bgClass: 'from-amber-600/30 via-slate-900/95 to-amber-950/50',
+    badgeClass: 'bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 border-amber-100/80',
+    glowClass: 'shadow-[0_0_16px_rgba(251,191,36,0.38)]',
+    accentHex: '#FBBF24',
+  },
+  4: {
+    level: 4,
+    label: 'Lv.4',
+    frameName: 'プラチナ枠',
+    borderClass: 'border-cyan-300/95',
+    bgClass: 'from-cyan-500/30 via-slate-900/95 to-indigo-950/75',
+    badgeClass: 'bg-gradient-to-b from-cyan-200 to-sky-400 text-slate-950 border-white/85',
+    glowClass: 'shadow-[0_0_18px_rgba(34,211,238,0.45)]',
+    accentHex: '#67E8F9',
+  },
+  5: {
+    level: 5,
+    label: 'Lv.5',
+    frameName: 'ダイヤモンド枠',
+    borderClass: 'border-fuchsia-300',
+    bgClass: 'from-cyan-400/25 via-fuchsia-900/40 to-indigo-950/90',
+    badgeClass: 'bg-gradient-to-r from-cyan-200 via-white to-fuchsia-300 text-slate-950 border-white',
+    glowClass: 'shadow-[0_0_22px_rgba(232,121,249,0.52),0_0_10px_rgba(56,189,248,0.42)]',
+    accentHex: '#F0ABFC',
+  },
+};
+
+export function getLevelFrameTheme(level: number): LevelFrameTheme {
+  const clamped = Math.max(1, Math.min(EQUIPMENT_MAX_LEVEL, Math.floor(level || 1)));
+  return LEVEL_FRAME_THEMES[clamped] ?? LEVEL_FRAME_THEMES[1];
+}
+
+export const RARITY_META: Record<
+  GearRarity,
+  {
+    label: string;
+    shortLabel: string;
+    textClass: string;
+    borderClass: string;
+    bgClass: string;
+    glowHex: string;
+  }
+> = {
+  COMMON: {
+    label: 'ノーマル',
+    shortLabel: 'COMMON',
+    textClass: 'text-slate-300',
+    borderClass: 'border-slate-500/60',
+    bgClass: 'bg-slate-800/80',
+    glowHex: '#94A3B8',
+  },
+  RARE: {
+    label: 'レア',
+    shortLabel: 'RARE',
+    textClass: 'text-sky-300',
+    borderClass: 'border-sky-400/70',
+    bgClass: 'bg-sky-950/80',
+    glowHex: '#38BDF8',
+  },
+  EPIC: {
+    label: 'エピック',
+    shortLabel: 'EPIC',
+    textClass: 'text-purple-300',
+    borderClass: 'border-purple-400/75',
+    bgClass: 'bg-purple-950/80',
+    glowHex: '#C084FC',
+  },
+  LEGEND: {
+    label: 'レジェンド',
+    shortLabel: 'LEGEND',
+    textClass: 'text-amber-300',
+    borderClass: 'border-amber-400/85',
+    bgClass: 'bg-amber-950/80',
+    glowHex: '#FBBF24',
+  },
+};
+
+// ---------- Treasure Chest Drop Tables & Ticket Rewards (Tunable Data) ----------
+
+// Each table sums to 100
+export const CHEST_DROP_TABLES: Record<ChestTypeId, ChestDropTable> = {
+  normal: {
+    COMMON: 65,
+    RARE: 27,
+    EPIC: 7,
+    LEGEND: 1,
+  },
+  silver: {
+    COMMON: 15,
+    RARE: 50,
+    EPIC: 28,
+    LEGEND: 7,
+  },
+  gold: {
+    COMMON: 0,
+    RARE: 20,
+    EPIC: 52,
+    LEGEND: 28,
+  },
+};
+
+export const DUPLICATE_TICKET_BY_RARITY: Record<GearRarity, number> = {
+  COMMON: 1,
+  RARE: 2,
+  EPIC: 3,
+  LEGEND: 5,
+};
 
 // Extensible Gear Catalog for Arm Supporter (POWER), Glove (CURVE), Shoes (SPEED)
-// Starts empty in player inventory (initial equipped = null -> stats = 0)
 export const GEAR_CATALOG: GearItem[] = [
-  // Arm Supporters (POWER +5..+50, ordered from Ragged to Dino)
+  // Arm Supporters (9 items: POWER +5..+50, ordered from Ragged to Dino)
   {
     id: 'arm_ragged',
     slot: 'armSupporter',
@@ -142,7 +309,7 @@ export const GEAR_CATALOG: GearItem[] = [
     imageChroma: 'green_soft',
   },
 
-  // Gloves (CURVE +5..+40; Banana CURVE +40 only, Steel also POWER +10, Dino also POWER +15)
+  // Gloves (9 items: CURVE +5..+40; Banana CURVE +40 only, Steel also POWER +10, Dino also POWER +15)
   {
     id: 'glove_ragged',
     slot: 'glove',
@@ -261,7 +428,18 @@ export const GEAR_CATALOG: GearItem[] = [
     imageChroma: 'green_soft',
   },
 
-  // Shoes (SPEED)
+  // Shoes (9 items total; preserves existing 3 items untouched + 6 new shoes)
+  {
+    id: 'shoes_canvas_step',
+    slot: 'shoes',
+    name: 'キャンバスステップ',
+    description: '軽快な足取りを支えるシンプルスニーカー。助走の踏み出しが安定する。',
+    rarity: 'COMMON',
+    powerBonus: 0,
+    curveBonus: 0,
+    speedBonus: 10,
+    accentColor: '#94A3B8',
+  },
   {
     id: 'shoes_court_trainer',
     slot: 'shoes',
@@ -274,6 +452,28 @@ export const GEAR_CATALOG: GearItem[] = [
     accentColor: '#0EA5E9',
   },
   {
+    id: 'shoes_grip_runner',
+    slot: 'shoes',
+    name: 'グリップランナー',
+    description: '高反発ラバーソールが助走ステップのキレを高める実戦シューズ。',
+    rarity: 'COMMON',
+    powerBonus: 0,
+    curveBonus: 0,
+    speedBonus: 32,
+    accentColor: '#10B981',
+  },
+  {
+    id: 'shoes_stripe_sprint',
+    slot: 'shoes',
+    name: 'ストライプスプリント',
+    description: '流線型アッパーが空気抵抗を抑え、踏み込みスピードを加速させる。',
+    rarity: 'RARE',
+    powerBonus: 0,
+    curveBonus: 0,
+    speedBonus: 44,
+    accentColor: '#3B82F6',
+  },
+  {
     id: 'shoes_aero_dash',
     slot: 'shoes',
     name: 'エアロダッシュシューズ',
@@ -283,6 +483,39 @@ export const GEAR_CATALOG: GearItem[] = [
     curveBonus: 0,
     speedBonus: 55,
     accentColor: '#06B6D4',
+  },
+  {
+    id: 'shoes_cyber_glide',
+    slot: 'shoes',
+    name: 'サイバーグライド',
+    description: 'ネオンエッジの低摩擦ソールで氷上のような高速スライドを実現。',
+    rarity: 'EPIC',
+    powerBonus: 0,
+    curveBonus: 0,
+    speedBonus: 68,
+    accentColor: '#A855F7',
+  },
+  {
+    id: 'shoes_thunder_boost',
+    slot: 'shoes',
+    name: 'サンダーブースト',
+    description: '電光石火の助走エネルギーを球速へ変換するハイスペックモデル。',
+    rarity: 'EPIC',
+    powerBonus: 0,
+    curveBonus: 0,
+    speedBonus: 80,
+    accentColor: '#F59E0B',
+  },
+  {
+    id: 'shoes_dino_claw',
+    slot: 'shoes',
+    name: 'ディノクロースパイク',
+    description: '太古の爪型スパイクがレーンを掴み、爆速の踏み込みを解き放つ！',
+    rarity: 'LEGEND',
+    powerBonus: 0,
+    curveBonus: 0,
+    speedBonus: 90,
+    accentColor: '#65A30D',
   },
   {
     id: 'shoes_sonic_spike',
@@ -306,39 +539,442 @@ export function getGearCatalogBySlot(slot: GearSlotType): GearItem[] {
   return GEAR_CATALOG.filter((g) => g.slot === slot);
 }
 
-export const DEFAULT_OWNED_GLOVE_IDS: string[] = GEAR_CATALOG.filter(
-  (g) => g.slot === 'glove' || g.slot === 'armSupporter'
-).map((g) => g.id);
+// ---------- Unified 4-Category Equipment Helpers ----------
 
-export function loadOwnedGearIds(): string[] {
-  try {
-    const raw = localStorage.getItem(OWNED_GEAR_STORAGE_KEY);
-    if (!raw) return [...DEFAULT_OWNED_GLOVE_IDS];
-    const parsed = JSON.parse(raw);
-    const validSaved = Array.isArray(parsed)
-      ? parsed.filter((v): v is string => typeof v === 'string' && Boolean(getGearById(v)))
-      : [];
-    return Array.from(new Set([...DEFAULT_OWNED_GLOVE_IDS, ...validSaved]));
-  } catch {
-    return [...DEFAULT_OWNED_GLOVE_IDS];
-  }
+export function getAllUnifiedEquipment(): UnifiedEquipmentEntry[] {
+  const ballEntries: UnifiedEquipmentEntry[] = BALL_TYPES.map((ball) => ({
+    key: `ball:${ball.id}`,
+    category: 'ball',
+    id: ball.id,
+    name: ball.name,
+    description: ball.tagline,
+    rarity: ball.rarity,
+    accentColor: ball.color,
+    ball,
+  }));
+
+  const gearEntries: UnifiedEquipmentEntry[] = GEAR_CATALOG.map((gear) => ({
+    key: `gear:${gear.id}`,
+    category: gear.slot,
+    id: gear.id,
+    name: gear.name,
+    description: gear.description,
+    rarity: gear.rarity,
+    accentColor: gear.accentColor,
+    gear,
+  }));
+
+  return [...ballEntries, ...gearEntries];
 }
 
-export function saveOwnedGearIds(ids: string[]): void {
+export function getUnifiedEquipmentByCategory(
+  category: EquipmentSlotType
+): UnifiedEquipmentEntry[] {
+  return getAllUnifiedEquipment().filter((entry) => entry.category === category);
+}
+
+export function getUnifiedEquipmentByKey(key: string): UnifiedEquipmentEntry | null {
+  return getAllUnifiedEquipment().find((entry) => entry.key === key) ?? null;
+}
+
+// ---------- Effective Level Scaling (Data-Driven, Lv.1 = Exact Base Stats) ----------
+
+export function getEffectiveBallStats(
+  ball: BallProfile,
+  level = 1
+): EquipmentStatsDelta {
+  const lv = Math.max(1, Math.min(EQUIPMENT_MAX_LEVEL, Math.floor(level || 1)));
+  if (lv === 1) {
+    return {
+      powerBonus: ball.powerBonus,
+      curveBonus: ball.curveBonus,
+      speedBonus: ball.speedBonus,
+    };
+  }
+  const scaleBallStat = (base: number): number => {
+    if (base <= 0) return 0;
+    if (base >= 10) return base + (lv - 1);
+    return base + Math.floor(lv * 0.75); // Lv2:+1, Lv3:+2, Lv4:+3, Lv5:+3
+  };
+  return {
+    powerBonus: scaleBallStat(ball.powerBonus),
+    curveBonus: scaleBallStat(ball.curveBonus),
+    speedBonus: scaleBallStat(ball.speedBonus),
+  };
+}
+
+export function getEffectiveGearStats(
+  gear: GearItem,
+  level = 1
+): EquipmentStatsDelta {
+  const lv = Math.max(1, Math.min(EQUIPMENT_MAX_LEVEL, Math.floor(level || 1)));
+  if (lv === 1) {
+    return {
+      powerBonus: gear.powerBonus,
+      curveBonus: gear.curveBonus,
+      speedBonus: gear.speedBonus,
+    };
+  }
+  const deltaLv = lv - 1;
+  const scalePrimary = (base: number) =>
+    base > 0 ? base + Math.round(deltaLv * Math.max(1.5, base * 0.08)) : 0;
+
+  if (gear.slot === 'armSupporter') {
+    return {
+      powerBonus: scalePrimary(gear.powerBonus),
+      curveBonus: scalePrimary(gear.curveBonus),
+      speedBonus: scalePrimary(gear.speedBonus),
+    };
+  }
+
+  if (gear.slot === 'glove') {
+    return {
+      powerBonus: gear.powerBonus > 0 ? gear.powerBonus + Math.round(deltaLv * 1.5) : 0,
+      curveBonus: scalePrimary(gear.curveBonus),
+      speedBonus: scalePrimary(gear.speedBonus),
+    };
+  }
+
+  // Shoes: keep 100 cap for speedBonus; if base speed is already 100 (Sonic Slide Pro), grant subtle all-round control bonus per level
+  const nextSpeed = Math.min(100, scalePrimary(gear.speedBonus));
+  const topShoeUtilityBonus = gear.speedBonus >= 100 ? deltaLv : 0;
+  return {
+    powerBonus: gear.powerBonus + topShoeUtilityBonus,
+    curveBonus: gear.curveBonus + topShoeUtilityBonus,
+    speedBonus: nextSpeed,
+  };
+}
+
+export function getEquipmentLevel(
+  inventory: EquipmentInventoryState,
+  category: EquipmentSlotType,
+  id: string
+): number {
+  if (category === 'ball') {
+    return inventory.ballLevels[id] ?? 0;
+  }
+  return inventory.gearLevels[id] ?? 0;
+}
+
+export function isEquipmentOwned(
+  inventory: EquipmentInventoryState,
+  category: EquipmentSlotType,
+  id: string
+): boolean {
+  return getEquipmentLevel(inventory, category, id) >= 1;
+}
+
+export function getUpgradeCostForLevel(currentLevel: number): number | null {
+  if (currentLevel < 1 || currentLevel >= EQUIPMENT_MAX_LEVEL) return null;
+  return UPGRADE_TICKET_COSTS[currentLevel] ?? null;
+}
+
+// ---------- Legacy & Unified Inventory Persistence / Migration ----------
+
+export const DEFAULT_OWNED_GLOVE_IDS: string[] = [];
+
+function normalizeLevelsMap(
+  raw: unknown,
+  isValidId: (id: string) => boolean
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!isValidId(k)) continue;
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 1) {
+      out[k] = Math.max(1, Math.min(EQUIPMENT_MAX_LEVEL, Math.floor(v)));
+    }
+  }
+  return out;
+}
+
+export function loadEquipmentInventory(): EquipmentInventoryState {
   try {
-    localStorage.setItem(OWNED_GEAR_STORAGE_KEY, JSON.stringify(Array.from(new Set(ids))));
+    const raw = localStorage.getItem(INVENTORY_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<EquipmentInventoryState>;
+      const ballLevels = normalizeLevelsMap(
+        parsed.ballLevels,
+        (id) => BALL_TYPES.some((b) => b.id === id)
+      );
+      if (!ballLevels.normal) ballLevels.normal = 1;
+
+      const gearLevels = normalizeLevelsMap(
+        parsed.gearLevels,
+        (id) => Boolean(getGearById(id))
+      );
+
+      const chestHistory = Array.isArray(parsed.chestHistory)
+        ? parsed.chestHistory.slice(0, 30)
+        : [];
+
+      return {
+        ballLevels,
+        gearLevels,
+        upgradeTickets:
+          typeof parsed.upgradeTickets === 'number' && parsed.upgradeTickets >= 0
+            ? Math.floor(parsed.upgradeTickets)
+            : 0,
+        pendingTournamentGoldChests:
+          typeof parsed.pendingTournamentGoldChests === 'number' &&
+          parsed.pendingTournamentGoldChests >= 0
+            ? Math.floor(parsed.pendingTournamentGoldChests)
+            : 0,
+        chestHistory,
+      };
+    }
+  } catch {
+    // Fall through to migration
+  }
+
+  // First-run or migration from legacy storage keys (preserve previously owned/equipped gear at Lv.1, tickets = 0)
+  const ballLevels: Record<string, number> = { normal: 1 };
+  const gearLevels: Record<string, number> = {};
+
+  try {
+    const legacyLoadoutRaw = localStorage.getItem(LOADOUT_STORAGE_KEY);
+    if (legacyLoadoutRaw) {
+      const legacyLoadout = JSON.parse(legacyLoadoutRaw) as Partial<EquippedLoadout>;
+      if (legacyLoadout.ballId && BALL_TYPES.some((b) => b.id === legacyLoadout.ballId)) {
+        ballLevels[legacyLoadout.ballId] = 1;
+      }
+      if (legacyLoadout.armSupporterId && getGearById(legacyLoadout.armSupporterId)) {
+        gearLevels[legacyLoadout.armSupporterId] = 1;
+      }
+      if (legacyLoadout.gloveId && getGearById(legacyLoadout.gloveId)) {
+        gearLevels[legacyLoadout.gloveId] = 1;
+      }
+      if (legacyLoadout.shoesId && getGearById(legacyLoadout.shoesId)) {
+        gearLevels[legacyLoadout.shoesId] = 1;
+      }
+    }
+  } catch {
+    // Ignore
+  }
+
+  try {
+    const teamSetup = loadTeamSetupFromStorage();
+    if (teamSetup?.ballId && BALL_TYPES.some((b) => b.id === teamSetup.ballId)) {
+      ballLevels[teamSetup.ballId] = 1;
+    }
+  } catch {
+    // Ignore
+  }
+
+  try {
+    const legacyOwnedGearRaw = localStorage.getItem(OWNED_GEAR_STORAGE_KEY);
+    if (legacyOwnedGearRaw) {
+      const parsedGear = JSON.parse(legacyOwnedGearRaw);
+      if (Array.isArray(parsedGear)) {
+        for (const id of parsedGear) {
+          if (typeof id === 'string' && getGearById(id)) {
+            gearLevels[id] = 1;
+          }
+        }
+      }
+    }
+  } catch {
+    // Ignore
+  }
+
+  const migrated: EquipmentInventoryState = {
+    ballLevels,
+    gearLevels,
+    upgradeTickets: 0,
+    pendingTournamentGoldChests: 0,
+    chestHistory: [],
+  };
+  saveEquipmentInventory(migrated);
+  return migrated;
+}
+
+export function saveEquipmentInventory(inventory: EquipmentInventoryState): void {
+  try {
+    localStorage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify(inventory));
+    localStorage.setItem(
+      OWNED_GEAR_STORAGE_KEY,
+      JSON.stringify(Object.keys(inventory.gearLevels))
+    );
   } catch {
     // Ignore storage errors
   }
 }
 
+export function loadOwnedGearIds(): string[] {
+  const inv = loadEquipmentInventory();
+  return Object.keys(inv.gearLevels);
+}
+
+export function saveOwnedGearIds(ids: string[]): void {
+  const inv = loadEquipmentInventory();
+  const nextGearLevels: Record<string, number> = { ...inv.gearLevels };
+  for (const id of ids) {
+    if (getGearById(id) && !nextGearLevels[id]) {
+      nextGearLevels[id] = 1;
+    }
+  }
+  saveEquipmentInventory({ ...inv, gearLevels: nextGearLevels });
+}
+
 export function unlockGearId(gearId: string): string[] {
-  const existing = loadOwnedGearIds();
-  if (existing.includes(gearId)) return existing;
-  const next = [...existing, gearId];
-  saveOwnedGearIds(next);
+  const inv = loadEquipmentInventory();
+  if (inv.gearLevels[gearId]) return Object.keys(inv.gearLevels);
+  const next: EquipmentInventoryState = {
+    ...inv,
+    gearLevels: { ...inv.gearLevels, [gearId]: 1 },
+  };
+  saveEquipmentInventory(next);
+  return Object.keys(next.gearLevels);
+}
+
+export function rollRarityFromTable(table: ChestDropTable): GearRarity {
+  const entries: { rarity: GearRarity; weight: number }[] = [
+    { rarity: 'COMMON', weight: Math.max(0, table.COMMON) },
+    { rarity: 'RARE', weight: Math.max(0, table.RARE) },
+    { rarity: 'EPIC', weight: Math.max(0, table.EPIC) },
+    { rarity: 'LEGEND', weight: Math.max(0, table.LEGEND) },
+  ];
+  const total = entries.reduce((sum, e) => sum + e.weight, 0);
+  if (total <= 0) return 'COMMON';
+  let cursor = Math.random() * total;
+  for (const entry of entries) {
+    if (cursor < entry.weight) return entry.rarity;
+    cursor -= entry.weight;
+  }
+  return 'COMMON';
+}
+
+export function openChestRoll(
+  inventory: EquipmentInventoryState,
+  chestId: ChestTypeId,
+  source: ChestOpenSource,
+  nowMs = Date.now()
+): { nextInventory: EquipmentInventoryState; result: ChestOpenResult } {
+  const table = CHEST_DROP_TABLES[chestId];
+  const rolledRarity = rollRarityFromTable(table);
+
+  const allItems = getAllUnifiedEquipment();
+  const rarityPool = allItems.filter((item) => item.rarity === rolledRarity);
+  const pool = rarityPool.length > 0 ? rarityPool : allItems;
+  const picked = pool[Math.floor(Math.random() * pool.length)];
+
+  const currentlyOwnedLevel = getEquipmentLevel(inventory, picked.category, picked.id);
+  const isDuplicate = currentlyOwnedLevel >= 1;
+  const ticketsAwarded = isDuplicate ? DUPLICATE_TICKET_BY_RARITY[picked.rarity] : 0;
+  const newLevel = isDuplicate ? currentlyOwnedLevel : 1;
+
+  const nextBallLevels = { ...inventory.ballLevels };
+  const nextGearLevels = { ...inventory.gearLevels };
+  if (!isDuplicate) {
+    if (picked.category === 'ball') {
+      nextBallLevels[picked.id] = 1;
+    } else {
+      nextGearLevels[picked.id] = 1;
+    }
+  }
+
+  const totalTicketsAfter = inventory.upgradeTickets + ticketsAwarded;
+
+  const historyEntry: ChestHistoryEntry = {
+    id: `chest_${nowMs}_${Math.random().toString(36).slice(2, 7)}`,
+    chestId,
+    source,
+    itemKey: picked.key,
+    itemName: picked.name,
+    category: picked.category,
+    rarity: picked.rarity,
+    isDuplicate,
+    ticketsAwarded,
+    openedAt: nowMs,
+  };
+
+  const nextInventory: EquipmentInventoryState = {
+    ...inventory,
+    ballLevels: nextBallLevels,
+    gearLevels: nextGearLevels,
+    upgradeTickets: totalTicketsAfter,
+    chestHistory: [historyEntry, ...inventory.chestHistory].slice(0, 30),
+  };
+
+  saveEquipmentInventory(nextInventory);
+
+  return {
+    nextInventory,
+    result: {
+      chestId,
+      source,
+      entry: picked,
+      isDuplicate,
+      ticketsAwarded,
+      newLevel,
+      totalTicketsAfter,
+      openedAt: nowMs,
+    },
+  };
+}
+
+export function addPendingTournamentGoldChest(
+  inventory: EquipmentInventoryState,
+  count = 1
+): EquipmentInventoryState {
+  const next: EquipmentInventoryState = {
+    ...inventory,
+    pendingTournamentGoldChests: inventory.pendingTournamentGoldChests + Math.max(1, count),
+  };
+  saveEquipmentInventory(next);
   return next;
 }
+
+export function openPendingTournamentGoldChest(
+  inventory: EquipmentInventoryState,
+  nowMs = Date.now()
+): { nextInventory: EquipmentInventoryState; result: ChestOpenResult } | null {
+  if (inventory.pendingTournamentGoldChests <= 0) return null;
+  const decremented: EquipmentInventoryState = {
+    ...inventory,
+    pendingTournamentGoldChests: inventory.pendingTournamentGoldChests - 1,
+  };
+  return openChestRoll(decremented, 'gold', 'TOURNAMENT_WIN', nowMs);
+}
+
+export function upgradeEquipmentItem(
+  inventory: EquipmentInventoryState,
+  category: EquipmentSlotType,
+  id: string
+): {
+  nextInventory: EquipmentInventoryState;
+  previousLevel: number;
+  newLevel: number;
+  spentTickets: number;
+} | null {
+  const currentLevel = getEquipmentLevel(inventory, category, id);
+  const cost = getUpgradeCostForLevel(currentLevel);
+  if (cost === null || inventory.upgradeTickets < cost) return null;
+
+  const nextLevel = currentLevel + 1;
+  const nextInventory: EquipmentInventoryState = {
+    ...inventory,
+    ballLevels:
+      category === 'ball'
+        ? { ...inventory.ballLevels, [id]: nextLevel }
+        : inventory.ballLevels,
+    gearLevels:
+      category !== 'ball'
+        ? { ...inventory.gearLevels, [id]: nextLevel }
+        : inventory.gearLevels,
+    upgradeTickets: inventory.upgradeTickets - cost,
+  };
+
+  saveEquipmentInventory(nextInventory);
+  return {
+    nextInventory,
+    previousLevel: currentLevel,
+    newLevel: nextLevel,
+    spentTickets: cost,
+  };
+}
+
+// ---------- Loadout & Effective Stats ----------
 
 export const DEFAULT_LOADOUT: EquippedLoadout = {
   ballId: 'normal',
@@ -375,30 +1011,56 @@ export function saveEquippedLoadout(loadout: EquippedLoadout): void {
 
 export const BASE_PLAYER_EQUIP_STAT = 10;
 
-export function computePlayerEquipStats(loadout: EquippedLoadout): PlayerEquipStats {
+export function computePlayerEquipStats(
+  loadout: EquippedLoadout,
+  inventory?: EquipmentInventoryState
+): PlayerEquipStats {
   const ball = getBallById(loadout.ballId);
   const arm = getGearById(loadout.armSupporterId);
   const glove = getGearById(loadout.gloveId);
   const shoes = getGearById(loadout.shoesId);
 
+  const ballStats = getEffectiveBallStats(
+    ball,
+    inventory ? getEquipmentLevel(inventory, 'ball', ball.id) || 1 : 1
+  );
+  const armStats = arm
+    ? getEffectiveGearStats(
+        arm,
+        inventory ? getEquipmentLevel(inventory, 'armSupporter', arm.id) || 1 : 1
+      )
+    : null;
+  const gloveStats = glove
+    ? getEffectiveGearStats(
+        glove,
+        inventory ? getEquipmentLevel(inventory, 'glove', glove.id) || 1 : 1
+      )
+    : null;
+  const shoesStats = shoes
+    ? getEffectiveGearStats(
+        shoes,
+        inventory ? getEquipmentLevel(inventory, 'shoes', shoes.id) || 1 : 1
+      )
+    : null;
+
   const rawPower =
     BASE_PLAYER_EQUIP_STAT +
-    ball.powerBonus +
-    (arm?.powerBonus ?? 0) +
-    (glove?.powerBonus ?? 0) +
-    (shoes?.powerBonus ?? 0);
+    ballStats.powerBonus +
+    (armStats?.powerBonus ?? 0) +
+    (gloveStats?.powerBonus ?? 0) +
+    (shoesStats?.powerBonus ?? 0);
   const rawCurve =
     BASE_PLAYER_EQUIP_STAT +
-    ball.curveBonus +
-    (arm?.curveBonus ?? 0) +
-    (glove?.curveBonus ?? 0) +
-    (shoes?.curveBonus ?? 0);
+    ballStats.curveBonus +
+    (armStats?.curveBonus ?? 0) +
+    (gloveStats?.curveBonus ?? 0) +
+    (shoesStats?.curveBonus ?? 0);
   const rawSpeed =
     BASE_PLAYER_EQUIP_STAT +
-    ball.speedBonus +
-    (arm?.speedBonus ?? 0) +
-    (glove?.speedBonus ?? 0) +
-    (shoes?.speedBonus ?? 0);
+    ballStats.speedBonus +
+    (armStats?.speedBonus ?? 0) +
+    (gloveStats?.speedBonus ?? 0) +
+    (shoesStats?.speedBonus ?? 0);
 
   return {
     power: Math.max(0, Math.min(100, rawPower)),
@@ -452,7 +1114,7 @@ export const WEEKLY_DAILY_REWARDS: DailyRewardDef[] = [
 ];
 
 export interface StoreChestDef {
-  id: 'normal' | 'ruby' | 'rare';
+  id: ChestTypeId;
   name: string;
   subtitle: string;
   priceLabel: string;
@@ -470,26 +1132,26 @@ export const STORE_CHESTS: StoreChestDef[] = [
     priceLabel: '300 コイン',
     currency: 'COIN',
     priceAmount: 300,
-    description: '試合やデイリー報酬で貯めたコインで開封できる基本宝箱。',
+    description: 'ノーマル・レア装備を中心に排出！低確率でエピック・レジェンドも狙える基本宝箱。',
     accentColor: '#38BDF8',
   },
   {
-    id: 'ruby',
-    name: 'ルビー宝箱',
-    subtitle: 'RUBY CHEST',
+    id: 'silver',
+    name: 'シルバー宝箱',
+    subtitle: 'SILVER CHEST',
     priceLabel: '50 ルビー',
     currency: 'RUBY',
     priceAmount: 50,
-    description: 'QuarterFinalクリア報酬（50ルビー）で狙える上位装備宝箱。',
-    accentColor: '#F43F5E',
+    description: 'レア・エピック装備を中心に排出！レジェンド装備の出現率も高い上位宝箱。',
+    accentColor: '#E2E8F0',
   },
   {
-    id: 'rare',
-    name: 'レア宝箱',
-    subtitle: 'RARE CHEST',
+    id: 'gold',
+    name: 'ゴールド宝箱',
+    subtitle: 'GOLD CHEST',
     priceLabel: '広告視聴で購入',
     currency: 'AD',
-    description: '広告視聴で獲得できる特別仕様の宝箱。',
+    description: 'エピック・レジェンド装備に特化した最高峰宝箱！トーナメント優勝でも1個獲得。',
     accentColor: '#F59E0B',
   },
 ];
@@ -595,8 +1257,6 @@ export function consumeHeart(state: EconomyState, nowMs = Date.now()): EconomySt
   if (current.hearts <= 0) return null;
 
   const nextHearts = current.hearts - 1;
-  // Start 5-minute countdown from the moment hearts drop below MAX_HEARTS;
-  // preserve existing timer if already regenerating.
   const nextAnchor =
     current.hearts >= MAX_HEARTS ? nowMs : current.lastHeartRegenAt ?? nowMs;
 
@@ -630,6 +1290,23 @@ export function refillHeartsByRuby(state: EconomyState, nowMs = Date.now()): Eco
     rubies: current.rubies - RUBY_HEART_REFILL_COST,
     hearts: MAX_HEARTS,
     lastHeartRegenAt: null,
+  };
+  saveEconomyState(nextState);
+  return nextState;
+}
+
+export function spendCurrencies(
+  state: EconomyState,
+  coinsCost: number,
+  rubiesCost: number,
+  nowMs = Date.now()
+): EconomyState | null {
+  const current = applyHeartRegen(state, nowMs);
+  if (current.coins < coinsCost || current.rubies < rubiesCost) return null;
+  const nextState: EconomyState = {
+    ...current,
+    coins: current.coins - Math.max(0, Math.round(coinsCost)),
+    rubies: current.rubies - Math.max(0, Math.round(rubiesCost)),
   };
   saveEconomyState(nextState);
   return nextState;
@@ -681,7 +1358,7 @@ export function claimDailyReward(
 /**
  * Computes match coin & ruby rewards:
  * - Coins scale monotonically from 0-3 (minimum) up to 3-0 sweep (maximum), scaled by tournament round.
- * - Rubies are awarded from QuarterFinal (Match 3) onward: QF clear = 50 Rubies (exact cost of 1 Ruby Chest!).
+ * - Rubies are awarded from QuarterFinal (Match 3) onward: QF clear = 50 Rubies (exact cost of Silver Chest).
  */
 export function calculateMatchReward(
   matchMode: 'TRAINING' | 'TOURNAMENT',
@@ -695,7 +1372,6 @@ export function calculateMatchReward(
   const isSweepWin = playerWins >= 3 && cpuWins === 0 && draws === 0;
   const isSweepLoss = cpuWins >= 3 && playerWins === 0 && draws === 0;
 
-  // Base coins: strictly 0-3 = 60 (min) -> 3-0 = 300 (max)
   const baseCoinsRaw =
     60 +
     playerWins * 50 +
@@ -712,7 +1388,9 @@ export function calculateMatchReward(
         ? 1.3
         : tournamentMatchNumber === 3
         ? 1.6
-        : 2.0
+        : tournamentMatchNumber === 4
+        ? 2.0
+        : 2.4
       : 1.0;
 
   const coins = Math.round((baseCoinsRaw * roundMultiplier) / 5) * 5;
@@ -720,11 +1398,11 @@ export function calculateMatchReward(
   let rubies = 0;
   if (matchMode === 'TOURNAMENT') {
     if (tournamentMatchNumber === 3) {
-      // QuarterFinal: Clear = 50 Rubies (Ruby Chest price!)
       rubies = isWin ? 50 : 15;
-    } else if (tournamentMatchNumber >= 4) {
-      // Semi-Final: Clear = 100 Rubies
+    } else if (tournamentMatchNumber === 4) {
       rubies = isWin ? 100 : 30;
+    } else if (tournamentMatchNumber >= 5) {
+      rubies = isWin ? 150 : 40;
     }
   }
 
@@ -740,9 +1418,13 @@ export function calculateMatchReward(
         ? isWin
           ? ' · QuarterFinal突破'
           : ' · QuarterFinal到達'
+        : tournamentMatchNumber === 4
+        ? isWin
+          ? ' · Semi-Final突破'
+          : ' · Semi-Final到達'
         : isWin
-        ? ' · Semi-Final突破'
-        : ' · Semi-Final到達';
+        ? ' · トーナメント優勝！'
+        : ' · Final進出';
   }
 
   return { coins, rubies, breakdown };

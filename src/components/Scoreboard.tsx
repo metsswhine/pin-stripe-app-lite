@@ -33,8 +33,13 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({
   const playedRoundNums = rounds
     .filter((r) => r.winner !== null || r.playerAttackKnocked !== null || r.cpuAttackKnocked !== null)
     .map((r) => r.round);
+  const allActiveRoundNums = rounds.map((r) => r.round);
   const visibleRoundNums =
-    phase === 'MATCH_END' && playedRoundNums.length > 0 ? playedRoundNums : [1, 2, 3, 4, 5];
+    phase === 'MATCH_END' && playedRoundNums.length > 0
+      ? playedRoundNums
+      : allActiveRoundNums.length >= 5
+      ? allActiveRoundNums
+      : [1, 2, 3, 4, 5];
 
   return (
     <div className="bg-slate-900 text-white rounded-xl border border-slate-700/80 shadow-sm overflow-hidden">
@@ -45,14 +50,19 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({
               <th className="text-left py-1 px-2.5 font-bold whitespace-nowrap">チーム</th>
               {visibleRoundNums.map((rNum) => {
                 const isActive = rNum === currentRound && phase !== 'MATCH_END';
+                const isSuddenDeath = rNum > 5;
                 return (
                   <th
                     key={rNum}
                     className={`py-1 px-1.5 font-display whitespace-nowrap ${
-                      isActive ? 'text-amber-300 bg-slate-700/60' : ''
+                      isActive
+                        ? 'text-amber-300 bg-slate-700/60'
+                        : isSuddenDeath
+                        ? 'text-amber-400'
+                        : ''
                     }`}
                   >
-                    {rNum}R
+                    {isSuddenDeath ? `SD${rNum - 5}` : `${rNum}R`}
                   </th>
                 );
               })}

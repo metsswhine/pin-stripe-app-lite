@@ -655,6 +655,152 @@ class SoundEffects {
       osc.stop(t + 0.24);
     });
   }
+
+  public playChestShake() {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [0, 0.14, 0.28].forEach((offset, idx) => {
+      const t = now + offset;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(190 + idx * 45, t);
+      osc.frequency.exponentialRampToValueAtTime(95, t + 0.08);
+      gain.gain.setValueAtTime(0.11, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.1);
+    });
+  }
+
+  public playChestReveal(rarity: 'COMMON' | 'RARE' | 'EPIC' | 'LEGEND') {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(160, now);
+    sub.frequency.exponentialRampToValueAtTime(42, now + 0.38);
+    subGain.gain.setValueAtTime(rarity === 'LEGEND' ? 0.24 : 0.17, now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+    sub.connect(subGain);
+    subGain.connect(ctx.destination);
+    sub.start(now);
+    sub.stop(now + 0.42);
+
+    const notes =
+      rarity === 'LEGEND'
+        ? [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98]
+        : rarity === 'EPIC'
+        ? [440, 554.37, 659.25, 880, 1108.73]
+        : rarity === 'RARE'
+        ? [440, 554.37, 659.25, 880]
+        : [392, 493.88, 587.33];
+
+    notes.forEach((freq, idx) => {
+      const t = now + idx * 0.055;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(rarity === 'LEGEND' ? 0.11 : 0.09, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.4);
+    });
+  }
+
+  public playTicketConvert() {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [659.25, 880, 1174.66].forEach((freq, idx) => {
+      const t = now + idx * 0.055;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.09, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.2);
+    });
+  }
+
+  public playEquipmentLevelUp(newLevel: number) {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const pitchBoost = 1 + (Math.max(2, newLevel) - 2) * 0.06;
+    const notes = [523.25, 659.25, 783.99, 1046.5].map((f) => f * pitchBoost);
+    notes.forEach((freq, idx) => {
+      const t = now + idx * 0.06;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.115, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.36);
+    });
+  }
+
+  public playIronExplosion(intensity: number) {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const scale = Math.min(1, Math.max(0.35, intensity));
+
+    // Heavy cannon sub-bass blast
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(145, now);
+    sub.frequency.exponentialRampToValueAtTime(28, now + 0.42);
+    subGain.gain.setValueAtTime(0.3 * scale, now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+    sub.connect(subGain);
+    subGain.connect(ctx.destination);
+    sub.start(now);
+    sub.stop(now + 0.46);
+
+    // Filtered noise burst for explosive blast crackle
+    const sampleCount = Math.floor(ctx.sampleRate * 0.36);
+    const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < sampleCount; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sampleCount * 0.32));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(920, now);
+    filter.frequency.exponentialRampToValueAtTime(160, now + 0.34);
+
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.24 * scale, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+
+    noise.connect(filter);
+    filter.connect(noiseGain);
+    noiseGain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + 0.37);
+  }
 }
 
 export const soundFx = new SoundEffects();

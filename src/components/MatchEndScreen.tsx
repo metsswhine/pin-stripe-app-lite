@@ -2,9 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Award, Coins, Flame, Gem, Home, PlayCircle, RotateCcw, SkipForward, Sparkles, Trophy, Tv } from 'lucide-react';
 import { soundFx } from '../audio/soundFx';
 import { PLAYER_TEAM_CREST } from '../data/pins';
-import { ArenaStage, MatchRewardResult, OpponentTeam, RoundScore, TeamSide } from '../types/game';
+import { ArenaStage, MatchOutcomeDetail, MatchRewardResult, OpponentTeam, RoundScore, TeamSide } from '../types/game';
 import { getCrestChromaMode, useCutoutImage } from '../utils/chromaKey';
 import { Scoreboard } from './Scoreboard';
+import { ChestArtwork } from './GearVisuals';
 
 interface MatchEndScreenProps {
   rounds: RoundScore[];
@@ -13,10 +14,14 @@ interface MatchEndScreenProps {
   draws: number;
   matchWinner: TeamSide | 'DRAW';
   decidedByTiebreaker: boolean;
+  outcomeDetail?: MatchOutcomeDetail;
   opponentTeam: OpponentTeam;
   stage?: ArenaStage;
   matchMode?: 'TRAINING' | 'TOURNAMENT';
+  tournamentMatchNumber?: number;
+  pendingTournamentGoldChests?: number;
   matchReward?: MatchRewardResult | null;
+  onOpenTournamentGoldChest?: () => void;
   onTournamentProceed?: () => void;
   onTournamentRetry?: () => void;
   onTournamentGameOverExit?: () => void;
@@ -46,10 +51,14 @@ export const MatchEndScreen: React.FC<MatchEndScreenProps> = ({
   draws,
   matchWinner,
   decidedByTiebreaker,
+  outcomeDetail,
   opponentTeam,
   stage,
   matchMode = 'TRAINING',
+  tournamentMatchNumber,
+  pendingTournamentGoldChests = 0,
   matchReward = null,
+  onOpenTournamentGoldChest,
   onTournamentProceed,
   onTournamentRetry,
   onTournamentGameOverExit,
@@ -70,6 +79,21 @@ export const MatchEndScreen: React.FC<MatchEndScreenProps> = ({
   );
   const cpuTotal = useMemo(
     () => playedRounds.reduce((acc, r) => acc + (r.cpuAttackKnocked ?? 0), 0),
+    [playedRounds]
+  );
+
+  const sortedPlayerScores = useMemo(
+    () =>
+      playedRounds
+        .map((r) => r.playerAttackKnocked ?? 0)
+        .sort((a, b) => b - a),
+    [playedRounds]
+  );
+  const sortedCpuScores = useMemo(
+    () =>
+      playedRounds
+        .map((r) => r.cpuAttackKnocked ?? 0)
+        .sort((a, b) => b - a),
     [playedRounds]
   );
 
@@ -287,6 +311,18 @@ export const MatchEndScreen: React.FC<MatchEndScreenProps> = ({
   }, [playedRounds]);
 
   const battleTag = useMemo(() => {
+    const reason = outcomeDetail?.reason;
+    if (reason === 'SUDDEN_DEATH') {
+      const sdNum = (outcomeDetail?.suddenDeathRound ?? 6) - 5;
+      return isWin ? `サドンデス第${sdNum}戦を制覇！` : `サドンデス第${sdNum}戦の末に惜敗…`;
+    }
+    if (reason === 'HIGH_SCORE_COUNT' && outcomeDetail?.decidingPinCount !== undefined) {
+      const pCnt = outcomeDetail.playerPinCount ?? 0;
+      const cCnt = outcomeDetail.cpuPinCount ?? 0;
+      return isWin
+        ? `${outcomeDetail.decidingPinCount}本倒した回数（${pCnt}回 vs ${cCnt}回）で勝利！`
+        : `${outcomeDetail.decidingPinCount}本倒した回数（${pCnt}回 vs ${cCnt}回）で惜敗…`;
+    }
     if (isWin) {
       if (cpuWins === 0 && playerWins >= 3) return 'ストレート完全勝利！';
       if (decidedByTiebreaker) return '総倒ピン差で激戦を制覇！';
@@ -295,11 +331,15 @@ export const MatchEndScreen: React.FC<MatchEndScreenProps> = ({
       if (trailedEarlier) return '見事な逆転勝利！';
       return '勝利のストライクフィニッシュ！';
     }
-    if (isDraw) return '完全互角のドロー決着！';
+    if (isDraw) {
+      return matchMode === 'TOURNAMENT'
+        ? '完全互角の引き分け決着！'
+        : '完全互角のドロー決着！（勝利数・総倒ピン・内訳すべて同数）';
+    }
     if (decidedByTiebreaker) return '総倒ピン数であと一歩の惜敗…';
     if (playerWins >= 2) return 'フルセット級の接戦…あと一歩！';
     return '陣形・ボールを練り直してリベンジだ！';
-  }, [isWin, isDraw, cpuWins, playerWins, decidedByTiebreaker, playedRounds]);
+  }, [outcomeDetail, isWin, isDraw, cpuWins, playerWins, decidedByTiebreaker, playedRounds, matchMode]);
 
   const pinSharePct = useMemo(() => {
     const sum = playerTotal + cpuTotal;
@@ -460,10 +500,50 @@ export const MatchEndScreen: React.FC<MatchEndScreenProps> = ({
                   )}
                   <span>
                     {isTournamentGameOver
-                      ? 'トーナメント敗退 · GAME OVER'
+                      ? outcomeDetail?.reason === 'HIGH_SCORE_COUNT'
+                        ? `判定敗退（${outcomeDetail.decidingPinCount}本達成数差）· GAME OVER`
+                        : outcomeDetail?.reason === 'SUDDEN_DEATH'
+                        ? 'サドンデス敗退 · GAME OVER'
+                        : 'トーナメント敗退 · GAME OVER'
                       : battleTag}
                   </span>
                 </div>
+
+                {outcomeDetail?.reason === 'HIGH_SCORE_COUNT' && (
+                  <div className="mt-2.5 px-3 py-2 rounded-xl bg-black/35 border border-white/15 text-[11px] font-medium text-slate-100 leading-relaxed space-y-1 text-left">
+                    <div className="font-bold text-amber-300">
+                      同勝数＆総倒ピン同数（{playerTotal}本）→ 最多倒ピン判定
+                    </div>
+                    <p>
+                      1ゲームごとの倒ピン数を10本から順に比較した結果、
+                      <span className="font-bold text-amber-300">
+                        「{outcomeDetail.decidingPinCount}本」を倒した回数（YOU {outcomeDetail.playerPinCount}回 vs CPU {outcomeDetail.cpuPinCount}回）
+                      </span>
+                      により勝敗が決定しました。
+                    </p>
+                    <div className="text-[10px] text-slate-300 tabular-nums pt-0.5">
+                      YOU順：{sortedPlayerScores.join('・')} ／ CPU順：{sortedCpuScores.join('・')}
+                    </div>
+                  </div>
+                )}
+
+                {outcomeDetail?.reason === 'TOTAL_PINS' && (
+                  <p className="mt-2.5 px-3 py-2 rounded-xl bg-black/35 border border-white/15 text-[11px] font-medium text-slate-100 leading-relaxed">
+                    勝利数（{playerWins}勝-{cpuWins}勝）が同数のため、総倒ピン数（YOU {playerTotal}本 vs CPU {cpuTotal}本）で勝敗が決定しました。
+                  </p>
+                )}
+
+                {outcomeDetail?.reason === 'SUDDEN_DEATH' && (
+                  <p className="mt-2.5 px-3 py-2 rounded-xl bg-amber-950/55 border border-amber-400/35 text-[11px] font-medium text-amber-100 leading-relaxed">
+                    5ラウンド終了時に完全同点だったためサドンデスへ突入し、サドンデス第{(outcomeDetail.suddenDeathRound ?? 6) - 5}戦（R{outcomeDetail.suddenDeathRound ?? 6}）で決着しました！
+                  </p>
+                )}
+
+                {isDraw && (
+                  <p className="mt-2.5 px-3 py-2 rounded-xl bg-slate-900/70 border border-slate-400/35 text-[11px] font-medium text-slate-200 leading-relaxed">
+                    勝利数（{playerWins}勝-{cpuWins}勝）・総倒ピン数（{playerTotal}本-{cpuTotal}本）・各ゲームの倒ピン数内訳がすべて同じ完全同点のため、引き分け（DRAW）で終了しました。
+                  </p>
+                )}
               </div>
 
               {/* Final Score Strip */}
@@ -510,7 +590,9 @@ export const MatchEndScreen: React.FC<MatchEndScreenProps> = ({
 
             <div className="mt-1.5 text-[11px] font-bold text-slate-400 tabular-nums">
               {showTiebreakerBeat
-                ? '同勝数！総倒ピン数で勝敗判定中…'
+                ? outcomeDetail?.reason === 'HIGH_SCORE_COUNT'
+                  ? '総倒ピンも同数！各ゲームの倒ピン数（10本→0本）で判定中…'
+                  : '同勝数！総倒ピン数で勝敗判定中…'
                 : `現在 ${livePlayerWins}勝 - ${liveCpuWins}勝（${liveDraws}分） · 総倒ピン ${livePlayerTotal} - ${liveCpuTotal}`}
             </div>
           </div>
@@ -547,6 +629,43 @@ export const MatchEndScreen: React.FC<MatchEndScreenProps> = ({
             </div>
           </div>
         )}
+
+        {/* Championship Gold Chest Reward on Match 5 Final Victory */}
+        {verdictRevealed &&
+          matchMode === 'TOURNAMENT' &&
+          tournamentMatchNumber === 5 &&
+          isWin && (
+            <div className="rounded-2xl bg-gradient-to-r from-amber-500/25 via-yellow-500/15 to-amber-500/20 border-2 border-amber-300/80 px-3.5 py-2.5 flex items-center justify-between gap-2.5 shadow-lg">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <ChestArtwork chestId="gold" className="w-11 h-10 shrink-0" />
+                <div className="min-w-0">
+                  <div className="font-display text-[10px] font-black tracking-wider text-amber-300 uppercase">
+                    CHAMPIONSHIP REWARD · 広告なし
+                  </div>
+                  <div className="text-xs font-black text-white truncate">
+                    優勝報酬：ゴールド宝箱 ×1 獲得！
+                  </div>
+                </div>
+              </div>
+
+              {pendingTournamentGoldChests > 0 && onOpenTournamentGoldChest ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playSnap();
+                    onOpenTournamentGoldChest();
+                  }}
+                  className="min-h-[36px] px-3 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-xs shadow-[0_2px_0_#92400E] shrink-0 cursor-pointer whitespace-nowrap"
+                >
+                  今すぐ開封
+                </button>
+              ) : (
+                <span className="px-2.5 py-1 rounded-lg bg-emerald-950/80 border border-emerald-400/50 text-[11px] font-black text-emerald-300 shrink-0">
+                  開封済み ✓
+                </span>
+              )}
+            </div>
+          )}
 
         {/* Scoreboard once Verdict Lands */}
         {verdictRevealed && (
@@ -599,7 +718,13 @@ export const MatchEndScreen: React.FC<MatchEndScreenProps> = ({
                       : 'bg-slate-800/75 border-slate-600/50'
                   }`}
                 >
-                  <span className="font-display font-black text-slate-300 w-9">R{r.round}</span>
+                  <span
+                    className={`font-display font-black w-11 ${
+                      r.round > 5 ? 'text-amber-300' : 'text-slate-300'
+                    }`}
+                  >
+                    {r.round > 5 ? `SD${r.round - 5}` : `R${r.round}`}
+                  </span>
                   <div className="flex items-center gap-2.5">
                     <span className="font-bold text-sky-300">
                       YOU {r.playerAttackKnocked ?? 0}本
@@ -668,7 +793,11 @@ export const MatchEndScreen: React.FC<MatchEndScreenProps> = ({
                 className="w-full min-h-[52px] rounded-2xl bg-gradient-to-b from-amber-400 to-amber-600 hover:from-amber-300 hover:to-amber-500 text-slate-950 font-black text-base shadow-[0_4px_0_#92400E] active:translate-y-[2px] flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap"
               >
                 <Trophy className="w-5 h-5" />
-                <span>勝利特典を受け取る（強化＆スカウト）</span>
+                <span>
+                  {tournamentMatchNumber === 5
+                    ? '優勝特典を受け取る（強化＆スカウト）'
+                    : '勝利特典を受け取る（強化＆スカウト）'}
+                </span>
               </button>
 
               <button

@@ -376,11 +376,18 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
             0
           )
         : 0;
+      const ironExplosionPeak = curSim
+        ? curSim.sparks.reduce(
+            (mx, s) => (s.kind === 'iron_explosion' ? Math.max(mx, s.life) : mx),
+            0
+          )
+        : 0;
+      const impactShakePeak = Math.max(energyBlastPeak, ironExplosionPeak);
 
       ctx.save();
       ctx.scale(dpr, dpr);
 
-      // Apply TV Close-Up Replay camera zoom & tracking (plus live energy detonation shake)
+      // Apply TV Close-Up Replay camera zoom & tracking (plus live energy/iron detonation shake)
       ctx.save();
       if (curReplayCam && curReplayCam.active && curReplayCam.zoom > 1) {
         const z = clamp(curReplayCam.zoom, 1, 5.2);
@@ -391,8 +398,8 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
         const maxCx = width - minCx;
         const minCy = height / (2 * z);
         const maxCy = height - minCy;
-        const energyShakeBoost = energyBlastPeak > 0.3 ? energyBlastPeak * 0.85 : 0;
-        const totalShake = curReplayCam.shake + energyShakeBoost;
+        const impactShakeBoost = impactShakePeak > 0.28 ? impactShakePeak * 0.92 : 0;
+        const totalShake = curReplayCam.shake + impactShakeBoost;
         const shakeX = totalShake > 0 ? Math.sin(timeSec * 68) * 5.0 * totalShake : 0;
         const shakeY = totalShake > 0 ? Math.cos(timeSec * 56) * 4.0 * totalShake : 0;
         const camX = clamp(focusPt.sx, minCx, maxCx) + shakeX;
@@ -404,11 +411,11 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
         }
         ctx.scale(z, z);
         ctx.translate(-camX, -camY);
-      } else if (energyBlastPeak > 0.25) {
-        const liveShake = (energyBlastPeak - 0.25) / 0.75;
+      } else if (impactShakePeak > 0.25) {
+        const liveShake = (impactShakePeak - 0.25) / 0.75;
         ctx.translate(
-          Math.sin(timeSec * 82) * 5.5 * liveShake,
-          Math.cos(timeSec * 67) * 4.5 * liveShake
+          Math.sin(timeSec * 82) * (ironExplosionPeak > energyBlastPeak ? 6.5 : 5.5) * liveShake,
+          Math.cos(timeSec * 67) * (ironExplosionPeak > energyBlastPeak ? 5.2 : 4.5) * liveShake
         );
       }
 
@@ -1198,6 +1205,81 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
             }
 
             ctx.restore();
+          } else if (sp.kind === 'iron_explosion') {
+            const life = clamp(sp.life, 0, 1);
+            const progress = 1 - life;
+            const scaleFactor = pt.halfLanePx / LANE_HALF_WIDTH;
+            const baseBurst = sp.radius * scaleFactor;
+            const cy = pt.sy - baseBurst * 0.38;
+
+            // Scorched crater shadow on lane wood
+            ctx.save();
+            ctx.globalAlpha = life * 0.42;
+            const scorchR = baseBurst * (0.9 + progress * 1.4);
+            const scorchGrad = ctx.createRadialGradient(pt.sx, pt.sy, 0, pt.sx, pt.sy, scorchR);
+            scorchGrad.addColorStop(0, 'rgba(15, 23, 42, 0.85)');
+            scorchGrad.addColorStop(0.55, 'rgba(67, 20, 7, 0.45)');
+            scorchGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+            ctx.fillStyle = scorchGrad;
+            ctx.beginPath();
+            ctx.ellipse(pt.sx, pt.sy, scorchR, scorchR * 0.46, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+
+            // 1. Intense fiery explosion dome
+            const domeR = baseBurst * (0.95 + progress * 2.1);
+            const fireGrad = ctx.createRadialGradient(pt.sx, cy, 0, pt.sx, cy, domeR);
+            fireGrad.addColorStop(0, `rgba(255, 255, 255, ${life * 0.96})`);
+            fireGrad.addColorStop(0.24, `rgba(254, 240, 138, ${life * 0.92})`);
+            fireGrad.addColorStop(0.52, `rgba(249, 115, 22, ${life * 0.72})`);
+            fireGrad.addColorStop(0.8, `rgba(220, 38, 38, ${life * 0.38})`);
+            fireGrad.addColorStop(1, 'rgba(153, 27, 27, 0)');
+            ctx.fillStyle = fireGrad;
+            ctx.beginPath();
+            ctx.arc(pt.sx, cy, domeR, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 2. Concussive shockwave blast rings
+            const outerWaveR = baseBurst * (0.45 + progress * 3.0);
+            ctx.strokeStyle = `rgba(251, 146, 60, ${life * 0.88})`;
+            ctx.lineWidth = Math.max(1.8, 5.8 * life);
+            ctx.beginPath();
+            ctx.arc(pt.sx, cy, outerWaveR, 0, Math.PI * 2);
+            ctx.stroke();
+
+            const innerWaveR = baseBurst * (0.3 + progress * 2.1);
+            ctx.strokeStyle = `rgba(254, 240, 138, ${life * 0.95})`;
+            ctx.lineWidth = Math.max(1.2, 3.2 * life);
+            ctx.beginPath();
+            ctx.arc(pt.sx, cy, innerWaveR, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // 3. Jagged blast star polygon
+            const spikes = 10;
+            ctx.save();
+            ctx.translate(pt.sx, cy);
+            ctx.rotate((sIdx % 5) * 0.5 + progress * 0.2);
+            ctx.beginPath();
+            for (let k = 0; k < spikes * 2; k++) {
+              const isTip = k % 2 === 0;
+              const r = isTip
+                ? baseBurst * (1.1 + progress * 1.95) * (k % 4 === 0 ? 1.18 : 0.85)
+                : baseBurst * (0.32 + progress * 0.35);
+              const ang = (k * Math.PI) / spikes;
+              const rx = Math.cos(ang) * r;
+              const ry = Math.sin(ang) * r;
+              if (k === 0) ctx.moveTo(rx, ry);
+              else ctx.lineTo(rx, ry);
+            }
+            ctx.closePath();
+            ctx.fillStyle = `rgba(253, 224, 71, ${life * 0.72})`;
+            ctx.fill();
+            ctx.restore();
+
+            ctx.restore();
           } else if (sp.kind === 'banana_piece') {
             const maxL = sp.maxLife ?? 1.25;
             const norm = clamp(sp.life / maxL, 0, 1);
@@ -1455,6 +1537,52 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
             ctx.stroke();
 
             ctx.restore();
+          } else if (sp.kind === 'explosion_smoke') {
+            const maxL = sp.maxLife ?? 0.85;
+            const norm = clamp(sp.life / maxL, 0, 1);
+            const progress = 1 - norm;
+            const scaleFactor = pt.halfLanePx / LANE_HALF_WIDTH;
+            const liftPx = (sp.z ?? 0) * scaleFactor * 0.9;
+            const r = Math.max(4, sp.radius * scaleFactor * (0.8 + progress * 1.65));
+
+            ctx.save();
+            ctx.globalAlpha = norm * 0.55;
+            const sGrad = ctx.createRadialGradient(pt.sx, pt.sy - liftPx, 0, pt.sx, pt.sy - liftPx, r);
+            sGrad.addColorStop(0, sp.color);
+            sGrad.addColorStop(0.65, 'rgba(30, 41, 59, 0.65)');
+            sGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+            ctx.fillStyle = sGrad;
+            ctx.beginPath();
+            ctx.arc(pt.sx, pt.sy - liftPx, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          } else if (sp.kind === 'explosion_ember') {
+            const maxL = sp.maxLife ?? 0.7;
+            const norm = clamp(sp.life / maxL, 0, 1);
+            const scaleFactor = pt.halfLanePx / LANE_HALF_WIDTH;
+            const liftPx = (sp.z ?? 0) * scaleFactor * 0.92;
+            const sz = Math.max(2, sp.radius * scaleFactor * 1.15);
+
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = Math.min(1, norm * 1.35);
+            const sx = pt.sx;
+            const sy = pt.sy - liftPx;
+            const tailX = sx - (sp.vx ?? 0) * scaleFactor * 0.04;
+            const tailY = sy - (sp.vy ?? 0) * scaleFactor * 0.04 + (sp.vz ?? 0) * scaleFactor * 0.03;
+            ctx.strokeStyle = sp.color;
+            ctx.lineWidth = Math.max(1.5, sz * 0.85);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(tailX, tailY);
+            ctx.lineTo(sx, sy);
+            ctx.stroke();
+
+            ctx.fillStyle = '#FFFBEB';
+            ctx.beginPath();
+            ctx.arc(sx, sy, sz * 0.65, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
           } else {
             ctx.save();
             ctx.globalAlpha = Math.max(0, sp.life);
@@ -1552,6 +1680,7 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
           };
       const isBananaBall = activeBallProf.id === 'banana';
       const isHeartBall = activeBallProf.id === 'heart';
+      const isIronBall = activeBallProf.id === 'tekyu';
       const isOrganicBall =
         isBananaBall ||
         isHeartBall ||
@@ -1561,7 +1690,7 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
         activeBallProf.id === 'frapan' ||
         activeBallProf.id === 'bani' ||
         activeBallProf.id === 'dino';
-      const hasSignatureTheme = isEnergyBlast || isOrganicBall;
+      const hasSignatureTheme = isEnergyBlast || isOrganicBall || isIronBall;
       const ballColor =
         isCpuBall && !hasSignatureTheme
           ? { main: '#DC2626', light: '#FCA5A5', dark: '#7F1D1D' }
@@ -1724,11 +1853,11 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
             const prev = project(curSim.ball.trail[i - 1].x, curSim.ball.trail[i - 1].y);
             const curr = project(curSim.ball.trail[i].x, curSim.ball.trail[i].y);
             const ratio = i / trailLen;
-            ctx.strokeStyle = ballColor.main;
-            ctx.globalAlpha = ratio * (isBananaBall || isHeartBall ? 0.52 : 0.38);
+            ctx.strokeStyle = isIronBall ? '#1E293B' : ballColor.main;
+            ctx.globalAlpha = ratio * (isIronBall ? 0.62 : isBananaBall || isHeartBall ? 0.52 : 0.38);
             ctx.lineWidth = Math.max(
               2,
-              BALL_RADIUS * (isBananaBall || isHeartBall ? 1.25 : 1.1) * curr.scale
+              BALL_RADIUS * (isIronBall ? 1.32 : isBananaBall || isHeartBall ? 1.25 : 1.1) * curr.scale
             );
             ctx.lineCap = 'round';
             ctx.beginPath();
@@ -1736,7 +1865,30 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
             ctx.lineTo(curr.sx, curr.sy);
             ctx.stroke();
 
-            if (isHeartBall && i % 7 === 0) {
+            if (isIronBall) {
+              // Inner molten steel core streak + flying orange friction sparks
+              ctx.strokeStyle = '#64748B';
+              ctx.globalAlpha = ratio * 0.45;
+              ctx.lineWidth = Math.max(1.2, BALL_RADIUS * 0.46 * curr.scale);
+              ctx.beginPath();
+              ctx.moveTo(prev.sx, prev.sy);
+              ctx.lineTo(curr.sx, curr.sy);
+              ctx.stroke();
+
+              if (i % 4 === 0) {
+                const gs = Math.max(1.8, BALL_RADIUS * 0.25 * curr.scale);
+                const driftX = Math.sin(i * 2.7 + timeSec * 18) * BALL_RADIUS * curr.scale * 0.9;
+                const driftY = Math.cos(i * 1.9 + timeSec * 14) * gs * 0.9;
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.globalAlpha = ratio * 0.88;
+                ctx.fillStyle = i % 8 === 0 ? '#FEF08A' : '#F97316';
+                ctx.beginPath();
+                ctx.arc(curr.sx + driftX, curr.sy + driftY, gs, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+              }
+            } else if (isHeartBall && i % 7 === 0) {
               const hs = Math.max(3, BALL_RADIUS * 0.46 * curr.scale);
               const driftX = Math.sin(i * 1.9 + timeSec * 8) * hs * 1.3;
               const driftY = -Math.abs(Math.cos(i * 1.4)) * hs * 1.2;
@@ -1968,7 +2120,7 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
           ctx.drawImage(ballCutout.canvas, -drawR, -drawR, drawR * 2, drawR * 2);
           ctx.restore();
 
-          if (isCpuBall && !isOrganicBall) {
+          if (isCpuBall && !isOrganicBall && !isIronBall) {
             ctx.strokeStyle = 'rgba(239, 68, 68, 0.85)';
             ctx.lineWidth = 2;
             ctx.beginPath();
@@ -2012,7 +2164,7 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
 
       ctx.restore(); // End world/replay camera transform
 
-      // Brief flash overlay when energy beam detonates on pins
+      // Brief flash overlay when energy beam or iron ball detonates on pins
       if (energyBlastPeak > 0.35) {
         const flashAlpha =
           Math.min(0.32, (energyBlastPeak - 0.35) * 0.52) *
@@ -2020,6 +2172,13 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         ctx.fillStyle = `rgba(${energyPalette.bright}, ${flashAlpha})`;
+        ctx.fillRect(0, 0, width, height);
+        ctx.restore();
+      } else if (ironExplosionPeak > 0.45) {
+        const flashAlpha = Math.min(0.28, (ironExplosionPeak - 0.45) * 0.48);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = `rgba(251, 146, 60, ${flashAlpha})`;
         ctx.fillRect(0, 0, width, height);
         ctx.restore();
       }

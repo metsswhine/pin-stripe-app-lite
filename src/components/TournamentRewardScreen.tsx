@@ -176,6 +176,7 @@ export const TournamentRewardScreen: React.FC<TournamentRewardScreenProps> = ({
   const currentMeta = getTournamentMatchMeta(tournament.currentMatch);
   const nextMeta = getTournamentMatchMeta(tournament.currentMatch + 1);
   const isSemiFinalWin = tournament.currentMatch === 4;
+  const isFinalWin = tournament.currentMatch === 5;
 
   return (
     <div className="min-h-[100dvh] flex flex-col bg-[#090F1D] text-white max-w-md mx-auto">
@@ -187,7 +188,9 @@ export const TournamentRewardScreen: React.FC<TournamentRewardScreenProps> = ({
               {currentMeta.eng} VICTORY REWARDS
             </div>
             <h1 className="text-base font-black text-white leading-tight">
-              勝利特典：選手強化＆メンバースカウト
+              {isFinalWin
+                ? '優勝特典：最終強化＆メンバースカウト'
+                : '勝利特典：選手強化＆メンバースカウト'}
             </h1>
           </div>
         </div>
@@ -203,6 +206,20 @@ export const TournamentRewardScreen: React.FC<TournamentRewardScreenProps> = ({
               </div>
               <p className="text-slate-200 mt-0.5">
                 育成した「{tournament.playerName}」は選手名鑑＆MY TEAMに永久保存されます。この先の強化分も反映されます！
+              </p>
+            </div>
+          </div>
+        )}
+
+        {isFinalWin && (
+          <div className="rounded-2xl bg-gradient-to-r from-amber-500/25 via-yellow-500/15 to-slate-900 border border-amber-300/75 p-3 flex items-start gap-2.5">
+            <Trophy className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+            <div className="text-xs leading-snug">
+              <div className="font-black text-amber-200">
+                WORLD PIN STRIKE CUP 優勝おめでとう！
+              </div>
+              <p className="text-slate-200 mt-0.5">
+                優勝報酬「ゴールド宝箱 ×1（広告なし）」を付与しました！最後の強化＆スカウトを確定して優勝画面（宝箱開封）へ進もう！
               </p>
             </div>
           </div>
@@ -362,7 +379,7 @@ export const TournamentRewardScreen: React.FC<TournamentRewardScreenProps> = ({
           <span>
             {tournament.currentMatch <= 4
               ? `強化＆スカウトを確定して ${nextMeta.title} へ！`
-              : '強化＆スカウトを確定して次へ！'}
+              : '強化＆スカウトを確定して優勝画面へ！'}
           </span>
           <ArrowRight className="w-5 h-5" />
         </button>

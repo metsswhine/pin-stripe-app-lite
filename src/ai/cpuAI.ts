@@ -44,7 +44,7 @@ export function chooseCpuFormation(
 
   let presetIndex: number;
   if (playerScoredHigh) {
-    presetIndex = round % 2 === 0 ? 3 : 2; // 5-3-2 or 4-2-3-1
+    presetIndex = round % 2 === 0 ? 3 : 2; // 3-4-2-1 or 4-2-3-1
   } else if (rivalTeam && rivalTeam.preferredPresets.length > 0) {
     presetIndex = rivalTeam.preferredPresets[(round - 1) % rivalTeam.preferredPresets.length];
   } else {

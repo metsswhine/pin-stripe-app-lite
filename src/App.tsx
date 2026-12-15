@@ -16,6 +16,7 @@ import {
 import { chooseCpuFormation, computeCpuShot } from './ai/cpuAI';
 import { soundFx } from './audio/soundFx';
 import { BowlingLaneCanvas } from './components/BowlingLaneCanvas';
+import { ChestOpeningModal } from './components/ChestOpeningModal';
 import { EquipmentScreen } from './components/EquipmentScreen';
 import { FormationEditor } from './components/FormationEditor';
 import { HeartRecoveryModal } from './components/HeartRecoveryModal';
@@ -44,7 +45,9 @@ import {
   loadTeamSetupFromStorage,
 } from './data/pins';
 import {
+  STORE_CHESTS,
   addCurrencies,
+  addPendingTournamentGoldChest,
   applyHeartRegen,
   calculateMatchReward,
   canClaimDailyReward,
@@ -52,13 +55,18 @@ import {
   computePlayerEquipStats,
   consumeHeart,
   getNextHeartCountdownSec,
+  isEquipmentOwned,
   loadEconomyState,
+  loadEquipmentInventory,
   loadEquippedLoadout,
-  loadOwnedGearIds,
+  openChestRoll,
+  openPendingTournamentGoldChest,
   refillHeartsByAd,
   refillHeartsByRuby,
   saveEconomyState,
   saveEquippedLoadout,
+  spendCurrencies,
+  upgradeEquipmentItem,
 } from './data/progression';
 import {
   TOURNAMENT_POINTS_PER_WIN,
@@ -80,10 +88,15 @@ import {
 import {
   ArenaStageId,
   BallTypeId,
+  ChestOpenResult,
+  ChestTypeId,
   EconomyState,
+  EquipmentInventoryState,
+  EquipmentSlotType,
   EquippedLoadout,
   GamePhase,
   GearSlotType,
+  MatchOutcomeDetail,
   MatchRewardResult,
   OpponentTeam,
   PinPosition,
@@ -174,7 +187,9 @@ export default function App() {
   const [loadout, setLoadout] = useState<EquippedLoadout>(() =>
     loadEquippedLoadout(loadTeamSetupFromStorage()?.ballId)
   );
-  const [ownedGearIds] = useState<string[]>(() => loadOwnedGearIds());
+  const [inventory, setInventory] = useState<EquipmentInventoryState>(() =>
+    loadEquipmentInventory()
+  );
   const [selectedBallId, setSelectedBallId] = useState<BallTypeId>(() =>
     loadEquippedLoadout(loadTeamSetupFromStorage()?.ballId).ballId
   );
@@ -186,6 +201,12 @@ export default function App() {
   const [heartModalBlockedLabel, setHeartModalBlockedLabel] = useState<string | null | undefined>(
     undefined
   );
+  const [chestModal, setChestModal] = useState<{
+    chestId: ChestTypeId;
+    mode: 'AD_WATCH' | 'OPEN_RESULT';
+    result: ChestOpenResult | null;
+    adRewardTitle?: string;
+  } | null>(null);
   const [equipmentReturnPhase, setEquipmentReturnPhase] = useState<GamePhase>('TITLE');
   const [lastMatchReward, setLastMatchReward] = useState<MatchRewardResult | null>(null);
 
@@ -231,7 +252,10 @@ export default function App() {
   const announcedTopRoundRef = useRef<number>(0);
 
   const equippedBall = useMemo(() => getBallById(selectedBallId), [selectedBallId]);
-  const playerEquipStats = useMemo(() => computePlayerEquipStats(loadout), [loadout]);
+  const playerEquipStats = useMemo(
+    () => computePlayerEquipStats(loadout, inventory),
+    [loadout, inventory]
+  );
   const hasClaimableDaily = useMemo(() => canClaimDailyReward(economy), [economy]);
   const activeStage = useMemo(() => getStageById(selectedStageId), [selectedStageId]);
   const activePlayerPins = useMemo(
@@ -258,15 +282,58 @@ export default function App() {
     return { playerWins: pw, cpuWins: cw, draws: d };
   }, [rounds]);
 
-  const matchOutcome = useMemo((): { winner: TeamSide | 'DRAW'; tiebreaker: boolean } => {
-    if (playerWins > cpuWins) return { winner: 'PLAYER', tiebreaker: false };
-    if (cpuWins > playerWins) return { winner: 'CPU', tiebreaker: false };
+  const matchOutcome = useMemo((): MatchOutcomeDetail => {
+    const completedRounds = rounds.filter(
+      (r) =>
+        r.winner !== null &&
+        r.playerAttackKnocked !== null &&
+        r.cpuAttackKnocked !== null
+    );
+    const hasSuddenDeathPlayed = completedRounds.some((r) => r.round > 5);
 
-    const pTotal = rounds.reduce((acc, r) => acc + (r.playerAttackKnocked ?? 0), 0);
-    const cTotal = rounds.reduce((acc, r) => acc + (r.cpuAttackKnocked ?? 0), 0);
-    if (pTotal > cTotal) return { winner: 'PLAYER', tiebreaker: true };
-    if (cTotal > pTotal) return { winner: 'CPU', tiebreaker: true };
-    return { winner: 'DRAW', tiebreaker: true };
+    if (playerWins > cpuWins) {
+      return hasSuddenDeathPlayed
+        ? {
+            winner: 'PLAYER',
+            tiebreaker: true,
+            reason: 'SUDDEN_DEATH',
+            suddenDeathRound: completedRounds[completedRounds.length - 1]?.round,
+          }
+        : { winner: 'PLAYER', tiebreaker: false, reason: 'WINS' };
+    }
+    if (cpuWins > playerWins) {
+      return hasSuddenDeathPlayed
+        ? {
+            winner: 'CPU',
+            tiebreaker: true,
+            reason: 'SUDDEN_DEATH',
+            suddenDeathRound: completedRounds[completedRounds.length - 1]?.round,
+          }
+        : { winner: 'CPU', tiebreaker: false, reason: 'WINS' };
+    }
+
+    const pTotal = completedRounds.reduce((acc, r) => acc + (r.playerAttackKnocked ?? 0), 0);
+    const cTotal = completedRounds.reduce((acc, r) => acc + (r.cpuAttackKnocked ?? 0), 0);
+    if (pTotal > cTotal) return { winner: 'PLAYER', tiebreaker: true, reason: 'TOTAL_PINS' };
+    if (cTotal > pTotal) return { winner: 'CPU', tiebreaker: true, reason: 'TOTAL_PINS' };
+
+    // Tiebreaker 2: Compare single-game knocked pin counts from 10 down to 0 (e.g. 74899 vs 84898 -> 9 pins x2 vs x1)
+    for (let pinScore = 10; pinScore >= 0; pinScore--) {
+      const pCount = completedRounds.filter((r) => (r.playerAttackKnocked ?? 0) === pinScore).length;
+      const cCount = completedRounds.filter((r) => (r.cpuAttackKnocked ?? 0) === pinScore).length;
+      if (pCount !== cCount) {
+        return {
+          winner: pCount > cCount ? 'PLAYER' : 'CPU',
+          tiebreaker: true,
+          reason: 'HIGH_SCORE_COUNT',
+          decidingPinCount: pinScore,
+          playerPinCount: pCount,
+          cpuPinCount: cCount,
+        };
+      }
+    }
+
+    return { winner: 'DRAW', tiebreaker: true, reason: 'EXACT_DRAW' };
   }, [playerWins, cpuWins, rounds]);
 
   const stopReplayLoop = useCallback(() => {
@@ -334,6 +401,80 @@ export default function App() {
       return next;
     });
   }, []);
+
+  const handleUpgradeEquipment = useCallback(
+    (category: EquipmentSlotType, id: string) => {
+      const upgraded = upgradeEquipmentItem(inventory, category, id);
+      if (!upgraded) return null;
+      setInventory(upgraded.nextInventory);
+      return {
+        previousLevel: upgraded.previousLevel,
+        newLevel: upgraded.newLevel,
+        spentTickets: upgraded.spentTickets,
+      };
+    },
+    [inventory]
+  );
+
+  const handleBuyChest = useCallback(
+    (chestId: 'normal' | 'silver') => {
+      const def = STORE_CHESTS.find((c) => c.id === chestId);
+      if (!def || !def.priceAmount) return;
+      const coinsCost = def.currency === 'COIN' ? def.priceAmount : 0;
+      const rubiesCost = def.currency === 'RUBY' ? def.priceAmount : 0;
+      const nextEconomy = spendCurrencies(economy, coinsCost, rubiesCost);
+      if (!nextEconomy) return;
+      setEconomy(nextEconomy);
+
+      const source = chestId === 'normal' ? 'STORE_COIN' : 'STORE_RUBY';
+      const { nextInventory, result } = openChestRoll(inventory, chestId, source);
+      setInventory(nextInventory);
+      setChestModal({
+        chestId,
+        mode: 'OPEN_RESULT',
+        result,
+      });
+    },
+    [economy, inventory]
+  );
+
+  const handleWatchAdForGoldChest = useCallback(() => {
+    setChestModal({
+      chestId: 'gold',
+      mode: 'AD_WATCH',
+      result: null,
+      adRewardTitle: 'GOLD CHEST SPONSORED REWARD',
+    });
+  }, []);
+
+  const handleOpenPendingTournamentGoldChest = useCallback(() => {
+    const opened = openPendingTournamentGoldChest(inventory);
+    if (!opened) return;
+    setInventory(opened.nextInventory);
+    setChestModal({
+      chestId: 'gold',
+      mode: 'OPEN_RESULT',
+      result: opened.result,
+    });
+  }, [inventory]);
+
+  const handleEquipChestResult = useCallback(
+    (res: ChestOpenResult) => {
+      if (res.entry.category === 'ball') {
+        const nextBallId = res.entry.id as BallTypeId;
+        if (!isEquipmentOwned(inventory, 'ball', nextBallId)) return;
+        updateEquippedBall(nextBallId);
+        if (tournamentState && matchMode === 'TOURNAMENT') {
+          const nextState: TournamentState = { ...tournamentState, ballId: nextBallId };
+          saveTournamentState(nextState);
+          setTournamentState(nextState);
+        }
+      } else {
+        updateEquippedGear(res.entry.category, res.entry.id);
+      }
+    },
+    [inventory, matchMode, tournamentState, updateEquippedBall, updateEquippedGear]
+  );
 
   const openEquipmentScreen = useCallback((returnTo: GamePhase) => {
     setEquipmentReturnPhase(returnTo);
@@ -879,6 +1020,8 @@ export default function App() {
             const replayBallId = frame.ball.profile.id;
             if (replayBallId === 'energy' || replayBallId === 'blue' || replayBallId === 'weakblue') {
               soundFx.playEnergyImpact(replayBallId === 'weakblue' ? 0.56 : 0.88);
+            } else if (replayBallId === 'tekyu') {
+              soundFx.playIronExplosion(0.92);
             }
           } else {
             impactShake = Math.max(0, impactShake - dt * 3.8);
@@ -974,6 +1117,8 @@ export default function App() {
           const replayBallId = frame.ball.profile.id;
           if (replayBallId === 'energy' || replayBallId === 'blue' || replayBallId === 'weakblue') {
             soundFx.playEnergyImpact(replayBallId === 'weakblue' ? 0.56 : 0.85);
+          } else if (replayBallId === 'tekyu') {
+            soundFx.playIronExplosion(0.85);
           }
         } else {
           shakeVal = Math.max(0, shakeVal - dt * (isComical ? 4.5 : 3.6));
@@ -1045,6 +1190,8 @@ export default function App() {
             soundFx.playPinHit(intensity, isStable);
             if (shot.ballId === 'energy' || shot.ballId === 'blue' || shot.ballId === 'weakblue') {
               soundFx.playEnergyImpact(shot.ballId === 'weakblue' ? intensity * 0.65 : intensity);
+            } else if (shot.ballId === 'tekyu') {
+              soundFx.playIronExplosion(intensity);
             }
           },
         });
@@ -1167,7 +1314,12 @@ export default function App() {
     else if (rec?.winner === 'CPU') soundFx.playRoundResult('LOSE');
     else soundFx.playRoundResult('DRAW');
 
-    if (playerWins >= 3 || cpuWins >= 3 || currentRound >= 5) {
+    const isMatchDecided =
+      playerWins >= 3 ||
+      cpuWins >= 3 ||
+      (currentRound >= 5 && (matchOutcome.winner !== 'DRAW' || matchMode !== 'TOURNAMENT'));
+
+    if (isMatchDecided) {
       const reward = calculateMatchReward(
         matchMode,
         tournamentState?.currentMatch ?? 1,
@@ -1178,6 +1330,26 @@ export default function App() {
       );
       setLastMatchReward(reward);
       setEconomy((prev) => addCurrencies(prev, reward.coins, reward.rubies));
+
+      // Grant Tournament Championship Gold Chest strictly once per Final victory (ad-free)
+      if (
+        matchMode === 'TOURNAMENT' &&
+        matchOutcome.winner === 'PLAYER' &&
+        tournamentState &&
+        tournamentState.currentMatch === 5 &&
+        !tournamentState.championChestGranted
+      ) {
+        setInventory((prev) => addPendingTournamentGoldChest(prev, 1));
+        const championed: TournamentState = {
+          ...tournamentState,
+          isChampion: true,
+          championChestGranted: true,
+          isEliminated: false,
+        };
+        saveTournamentState(championed);
+        setTournamentState(championed);
+      }
+
       setPhase('MATCH_END');
     } else {
       setPhase('ROUND_SUMMARY');
@@ -1204,6 +1376,19 @@ export default function App() {
   const advanceToNextRound = (editFormationFirst: boolean) => {
     soundFx.playTap();
     const nextRound = currentRound + 1;
+    setRounds((prev) =>
+      prev.some((r) => r.round === nextRound)
+        ? prev
+        : [
+            ...prev,
+            {
+              round: nextRound,
+              playerAttackKnocked: null,
+              cpuAttackKnocked: null,
+              winner: null,
+            },
+          ]
+    );
     setCurrentRound(nextRound);
     const completedHistory = rounds.filter((r) => r.round <= currentRound);
     const nextCpu = chooseCpuFormation(selectedOpponent.pins, nextRound, completedHistory, selectedOpponent);
@@ -1251,7 +1436,7 @@ export default function App() {
       {phase === 'EQUIPMENT' && (
         <EquipmentScreen
           loadout={loadout}
-          ownedGearIds={ownedGearIds}
+          inventory={inventory}
           economy={economy}
           nextHeartSec={nextHeartSec}
           onSelectBall={(ballId) => {
@@ -1266,6 +1451,7 @@ export default function App() {
             }
           }}
           onSelectGear={updateEquippedGear}
+          onUpgradeEquipment={handleUpgradeEquipment}
           onOpenHeartRecovery={() => setHeartModalBlockedLabel(null)}
           onBack={() => setPhase(equipmentReturnPhase)}
         />
@@ -1274,6 +1460,7 @@ export default function App() {
       {phase === 'STORE' && (
         <StoreScreen
           economy={economy}
+          inventory={inventory}
           nextHeartSec={nextHeartSec}
           onClaimDaily={() => {
             const res = claimDailyReward(economy);
@@ -1289,6 +1476,9 @@ export default function App() {
             return true;
           }}
           onOpenHeartRecovery={() => setHeartModalBlockedLabel(null)}
+          onBuyChest={handleBuyChest}
+          onWatchAdForGoldChest={handleWatchAdForGoldChest}
+          onOpenPendingTournamentGoldChest={handleOpenPendingTournamentGoldChest}
           onBack={() => setPhase('TITLE')}
         />
       )}
@@ -1345,12 +1535,14 @@ export default function App() {
       {phase === 'TOURNAMENT_BRACKET' && tournamentState && (
         <TournamentBracketScreen
           tournament={tournamentState}
+          pendingTournamentGoldChests={inventory.pendingTournamentGoldChests}
           onSelectOpponent={handleSelectTournamentOpponent}
           onOpenFormation={() => {
             setPlayerPositions(tournamentState.positions);
             updateEquippedBall(tournamentState.ballId);
             setPhase('TOURNAMENT_FORMATION');
           }}
+          onOpenPendingGoldChest={handleOpenPendingTournamentGoldChest}
           onRestartTournament={() => {
             const regened = applyHeartRegen(economy);
             if (regened.hearts <= 0) {
@@ -1403,12 +1595,12 @@ export default function App() {
               ? tournamentState.defeatedTeamIds
               : [...tournamentState.defeatedTeamIds, defeatedId];
             const nextCandidates =
-              nextMatch <= 4 ? getCandidatesForMatch(nextMatch, nextDefeated) : [];
+              nextMatch <= 5 ? getCandidatesForMatch(nextMatch, nextDefeated) : [];
             let savedGraduatedId = tournamentState.savedGraduatedPlayerId ?? null;
-            if (tournamentState.currentMatch === 4) {
+            if (tournamentState.currentMatch >= 4) {
               const { savedEntry, allSaved } = saveGraduatedCustomPlayer(
                 nextCustomPin,
-                5,
+                nextMatch,
                 savedGraduatedId
               );
               savedGraduatedId = savedEntry.id;
@@ -1425,6 +1617,7 @@ export default function App() {
               pendingDraftTeamId: null,
               currentMatch: nextMatch,
               isEliminated: false,
+              isChampion: nextMatch >= 6 ? true : tournamentState.isChampion,
               savedGraduatedPlayerId: savedGraduatedId,
             };
             saveTournamentState(nextState);
@@ -1547,10 +1740,18 @@ export default function App() {
           draws={draws}
           matchWinner={matchOutcome.winner}
           decidedByTiebreaker={matchOutcome.tiebreaker}
+          outcomeDetail={matchOutcome}
           opponentTeam={selectedOpponent}
           stage={activeStage}
           matchMode={matchMode}
+          tournamentMatchNumber={
+            matchMode === 'TOURNAMENT' && tournamentState
+              ? tournamentState.currentMatch
+              : undefined
+          }
+          pendingTournamentGoldChests={inventory.pendingTournamentGoldChests}
           matchReward={lastMatchReward}
+          onOpenTournamentGoldChest={handleOpenPendingTournamentGoldChest}
           onTournamentProceed={() => {
             if (matchOutcome.winner === 'PLAYER' && tournamentState) {
               let savedGraduatedId = tournamentState.savedGraduatedPlayerId ?? null;
@@ -1630,8 +1831,12 @@ export default function App() {
                   <span className="font-display font-black text-base tracking-tight text-white whitespace-nowrap">
                     PIN STRIKE
                   </span>
-                  <span className="text-xs font-bold text-sky-400 whitespace-nowrap">
-                    R{currentRound}/5
+                  <span
+                    className={`text-xs font-bold whitespace-nowrap ${
+                      currentRound > 5 ? 'text-amber-300' : 'text-sky-400'
+                    }`}
+                  >
+                    {currentRound > 5 ? `サドンデス SD${currentRound - 5}` : `R${currentRound}/5`}
                   </span>
                 </div>
 
@@ -1691,14 +1896,14 @@ export default function App() {
                     <>
                       <Swords className="w-4 h-4 shrink-0" />
                       <span className="truncate">
-                        {currentRound}回表：攻撃（vs {selectedOpponent.name} · {cpuStrategyName}）
+                        {currentRound > 5 ? `サドンデス${currentRound - 5}表` : `${currentRound}回表`}：攻撃（vs {selectedOpponent.name} · {cpuStrategyName}）
                       </span>
                     </>
                   ) : (
                     <>
                       <Shield className="w-4 h-4 shrink-0" />
                       <span className="truncate">
-                        {currentRound}回裏：守備（{selectedOpponent.name}の攻撃）
+                        {currentRound > 5 ? `サドンデス${currentRound - 5}裏` : `${currentRound}回裏`}：守備（{selectedOpponent.name}の攻撃）
                       </span>
                     </>
                   )}
@@ -1761,10 +1966,18 @@ export default function App() {
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 font-display text-[11px] font-extrabold tracking-[0.2em] text-sky-300 uppercase">
                             <Swords className="w-3.5 h-3.5 shrink-0" />
-                            <span>INNING {topInningBannerRound} · TOP HALF</span>
+                            <span>
+                              {topInningBannerRound > 5
+                                ? `SUDDEN DEATH ${topInningBannerRound - 5} · TOP HALF`
+                                : `INNING ${topInningBannerRound} · TOP HALF`}
+                            </span>
                           </div>
                           <div className="font-display font-black text-3xl tracking-tight text-white italic leading-none mt-1 drop-shadow">
-                            {topInningBannerRound === 5 ? 'FINAL ROUND' : `ROUND ${topInningBannerRound}`}
+                            {topInningBannerRound > 5
+                              ? `SUDDEN DEATH`
+                              : topInningBannerRound === 5
+                              ? 'FINAL ROUND'
+                              : `ROUND ${topInningBannerRound}`}
                           </div>
                           <div className="mt-2 inline-flex items-center gap-1.5 rounded bg-sky-500/20 border border-sky-400/40 px-2 py-0.5 font-display text-[11px] font-extrabold tracking-wider text-sky-200 uppercase">
                             <span>YOUR ATTACK · TAKE YOUR SHOT!</span>
@@ -1794,10 +2007,18 @@ export default function App() {
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 font-display text-[11px] font-extrabold tracking-[0.2em] text-rose-300 uppercase">
                             <Shield className="w-3.5 h-3.5 shrink-0" />
-                            <span>INNING {currentRound} · BOTTOM HALF</span>
+                            <span>
+                              {currentRound > 5
+                                ? `SUDDEN DEATH ${currentRound - 5} · BOTTOM HALF`
+                                : `INNING ${currentRound} · BOTTOM HALF`}
+                            </span>
                           </div>
                           <div className="font-display font-black text-3xl tracking-tight text-white italic leading-none mt-1 drop-shadow">
-                            {currentRound === 5 ? 'FINAL ROUND' : `ROUND ${currentRound}`}
+                            {currentRound > 5
+                              ? 'SUDDEN DEATH'
+                              : currentRound === 5
+                              ? 'FINAL ROUND'
+                              : `ROUND ${currentRound}`}
                           </div>
                           <div className="mt-2 inline-flex items-center gap-1.5 rounded bg-rose-500/20 border border-rose-400/40 px-2 py-0.5 font-display text-[11px] font-extrabold tracking-wider text-rose-200 uppercase truncate max-w-full">
                             <span className="truncate">CPU ATTACK · {selectedOpponent.name}</span>
@@ -2000,8 +2221,8 @@ export default function App() {
                                   }`}
                                 >
                                   {replayAttacker === 'PLAYER'
-                                    ? `ROUND ${currentRound} · YOUR ATTACK`
-                                    : `ROUND ${currentRound} · CPU ATTACK`}
+                                    ? `${currentRound > 5 ? `SUDDEN DEATH ${currentRound - 5}` : `ROUND ${currentRound}`} · YOUR ATTACK`
+                                    : `${currentRound > 5 ? `SUDDEN DEATH ${currentRound - 5}` : `ROUND ${currentRound}`} · CPU ATTACK`}
                                 </div>
                                 <div className="font-display font-black text-sm text-white truncate">
                                   {replayAttacker === 'PLAYER' ? 'MY TEAM' : selectedOpponent.name}
@@ -2056,8 +2277,8 @@ export default function App() {
                               }`}
                             >
                               {isPlayerResult
-                                ? `${currentRound}回表 · YOUR ATTACK`
-                                : `${currentRound}回裏 · ${selectedOpponent.name}`}
+                                ? `${currentRound > 5 ? `サドンデス${currentRound - 5}表` : `${currentRound}回表`} · YOUR ATTACK`
+                                : `${currentRound > 5 ? `サドンデス${currentRound - 5}裏` : `${currentRound}回裏`} · ${selectedOpponent.name}`}
                             </span>
                             <span
                               className={`px-2 py-0.5 rounded font-display font-black tracking-wider text-[10px] ${
@@ -2162,8 +2383,8 @@ export default function App() {
                         <div>
                           <div className="text-xs font-bold text-slate-500">
                             {isPlayerResult
-                              ? `${currentRound}回表 · あなたの投球結果`
-                              : `${currentRound}回裏 · ${selectedOpponent.name}の結果`}
+                              ? `${currentRound > 5 ? `サドンデス${currentRound - 5}表` : `${currentRound}回表`} · あなたの投球結果`
+                              : `${currentRound > 5 ? `サドンデス${currentRound - 5}裏` : `${currentRound}回裏`} · ${selectedOpponent.name}の結果`}
                           </div>
                           <div className="flex items-baseline gap-2 mt-0.5">
                             <span className="font-display font-black text-3xl text-slate-900 tabular-nums">
@@ -2188,68 +2409,95 @@ export default function App() {
                   );
                 })()}
 
-                {phase === 'ROUND_SUMMARY' && activeRoundRecord && (
-                  <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-30">
-                    <div className="w-full bg-slate-900 border border-slate-700 text-white rounded-3xl p-5 shadow-2xl space-y-4">
-                      <div className="text-center">
-                        <p className="text-xs font-bold text-slate-400">ラウンド {currentRound} 終了</p>
-                        <h2
-                          className={`font-display font-black text-2xl mt-1 ${
-                            activeRoundRecord.winner === 'PLAYER'
-                              ? 'text-sky-400'
+                {phase === 'ROUND_SUMMARY' && activeRoundRecord && (() => {
+                  const isEnteringSuddenDeath =
+                    currentRound >= 5 && matchMode === 'TOURNAMENT' && matchOutcome.winner === 'DRAW';
+                  return (
+                    <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-30">
+                      <div className="w-full bg-slate-900 border border-slate-700 text-white rounded-3xl p-5 shadow-2xl space-y-4">
+                        <div className="text-center">
+                          <p className="text-xs font-bold text-slate-400">
+                            {currentRound > 5
+                              ? `サドンデス第${currentRound - 5}戦 終了`
+                              : `ラウンド ${currentRound} 終了`}
+                          </p>
+                          <h2
+                            className={`font-display font-black text-2xl mt-1 ${
+                              activeRoundRecord.winner === 'PLAYER'
+                                ? 'text-sky-400'
+                                : activeRoundRecord.winner === 'CPU'
+                                ? 'text-rose-400'
+                                : 'text-slate-200'
+                            }`}
+                          >
+                            {activeRoundRecord.winner === 'PLAYER'
+                              ? 'ROUND WIN!'
                               : activeRoundRecord.winner === 'CPU'
-                              ? 'text-rose-400'
-                              : 'text-slate-200'
-                          }`}
-                        >
-                          {activeRoundRecord.winner === 'PLAYER'
-                            ? 'ROUND WIN!'
-                            : activeRoundRecord.winner === 'CPU'
-                            ? 'ROUND LOSE'
-                            : 'ROUND DRAW'}
-                        </h2>
-                      </div>
+                              ? 'ROUND LOSE'
+                              : 'ROUND DRAW'}
+                          </h2>
+                        </div>
 
-                      <div className="grid grid-cols-2 gap-3 text-center tabular-nums">
-                        <div className="bg-blue-950/60 rounded-2xl p-3 border border-blue-500/30">
-                          <div className="text-xs font-bold text-sky-300">あなたの攻撃</div>
-                          <div className="font-display font-black text-2xl text-white mt-0.5">
-                            {activeRoundRecord.playerAttackKnocked ?? 0}本
+                        <div className="grid grid-cols-2 gap-3 text-center tabular-nums">
+                          <div className="bg-blue-950/60 rounded-2xl p-3 border border-blue-500/30">
+                            <div className="text-xs font-bold text-sky-300">あなたの攻撃</div>
+                            <div className="font-display font-black text-2xl text-white mt-0.5">
+                              {activeRoundRecord.playerAttackKnocked ?? 0}本
+                            </div>
+                          </div>
+                          <div className="bg-rose-950/60 rounded-2xl p-3 border border-rose-500/30">
+                            <div className="text-xs font-bold text-rose-300">相手の攻撃</div>
+                            <div className="font-display font-black text-2xl text-white mt-0.5">
+                              {activeRoundRecord.cpuAttackKnocked ?? 0}本
+                            </div>
                           </div>
                         </div>
-                        <div className="bg-rose-950/60 rounded-2xl p-3 border border-rose-500/30">
-                          <div className="text-xs font-bold text-rose-300">相手の攻撃</div>
-                          <div className="font-display font-black text-2xl text-white mt-0.5">
-                            {activeRoundRecord.cpuAttackKnocked ?? 0}本
+
+                        {isEnteringSuddenDeath ? (
+                          <div className="rounded-2xl bg-amber-950/65 border border-amber-400/50 p-3 text-center space-y-1">
+                            <div className="font-display font-black text-xs tracking-wider text-amber-300 uppercase">
+                              SUDDEN DEATH · 延長サドンデス突入！
+                            </div>
+                            <p className="text-[11px] text-amber-100 leading-relaxed">
+                              勝利数・総倒ピン数・各ゲームの倒ピン数内訳がすべて同点のため、勝敗が決まるまで1ゲームずつサドンデスを実施します！
+                            </p>
                           </div>
+                        ) : (
+                          <div className="text-center text-xs font-bold text-slate-300 tabular-nums">
+                            現在：{playerWins}勝 - {cpuWins}勝（{draws}分） · 先に3勝で勝利
+                          </div>
+                        )}
+
+                        <div className="space-y-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => advanceToNextRound(false)}
+                            className={`w-full min-h-[48px] rounded-2xl font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer ${
+                              isEnteringSuddenDeath
+                                ? 'bg-gradient-to-b from-amber-400 to-amber-600 text-slate-950 font-black shadow-[0_4px_0_#92400E]'
+                                : 'bg-gradient-to-b from-blue-500 to-blue-700 text-white shadow-[0_4px_0_#1E3A8A]'
+                            }`}
+                          >
+                            <span>
+                              {isEnteringSuddenDeath
+                                ? `サドンデス第${currentRound - 4}戦へ（1投勝負）`
+                                : `このまま第${currentRound + 1}ラウンドへ`}
+                            </span>
+                            <ArrowRight className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => advanceToNextRound(true)}
+                            className="w-full min-h-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            <Settings2 className="w-4 h-4" />
+                            <span>陣形・ボールを変更する</span>
+                          </button>
                         </div>
-                      </div>
-
-                      <div className="text-center text-xs font-bold text-slate-300 tabular-nums">
-                        現在：{playerWins}勝 - {cpuWins}勝（{draws}分） · 先に3勝で勝利
-                      </div>
-
-                      <div className="space-y-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => advanceToNextRound(false)}
-                          className="w-full min-h-[48px] rounded-2xl bg-gradient-to-b from-blue-500 to-blue-700 text-white font-bold text-sm shadow-[0_4px_0_#1E3A8A] flex items-center justify-center gap-1.5 cursor-pointer"
-                        >
-                          <span>このまま第{currentRound + 1}ラウンドへ</span>
-                          <ArrowRight className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => advanceToNextRound(true)}
-                          className="w-full min-h-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
-                        >
-                          <Settings2 className="w-4 h-4" />
-                          <span>陣形・ボールを変更する</span>
-                        </button>
                       </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
 
               {phase === 'PLAYER_AIM' && (
@@ -2300,6 +2548,22 @@ export default function App() {
             </div>
           );
         })()}
+
+      {chestModal && (
+        <ChestOpeningModal
+          chestId={chestModal.chestId}
+          mode={chestModal.mode}
+          result={chestModal.result}
+          adRewardTitle={chestModal.adRewardTitle}
+          onAdCompleted={() => {
+            const { nextInventory, result } = openChestRoll(inventory, 'gold', 'STORE_AD');
+            setInventory(nextInventory);
+            return result;
+          }}
+          onEquipObtained={handleEquipChestResult}
+          onClose={() => setChestModal(null)}
+        />
+      )}
 
       {heartModalBlockedLabel !== undefined && (
         <HeartRecoveryModal

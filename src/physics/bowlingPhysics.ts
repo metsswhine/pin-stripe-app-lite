@@ -26,9 +26,72 @@ const MAX_SCATTER_SPARKS = 56;
 const BANANA_COLORS = ['#FDE047', '#FACC15', '#FEF08A', '#FBBF24'];
 const HEART_COLORS = ['#FB7185', '#F43F5E', '#EC4899', '#F472B6', '#FF4D7D', '#FBCFE8'];
 const BONE_COLORS = ['#F8F6EE', '#EFECE0', '#E7E2D1'];
+const IRON_EMBER_COLORS = ['#FEF08A', '#FACC15', '#FB923C', '#F97316', '#EF4444'];
 
 function isEnergyBallId(ballId: string): boolean {
   return ballId === 'energy' || ballId === 'blue' || ballId === 'weakblue';
+}
+
+function spawnIronExplosion(
+  sparks: ImpactSpark[],
+  x: number,
+  y: number,
+  impulseMag: number,
+  includeCoreBlast: boolean
+): void {
+  const radius = clamp(impulseMag / 28, 20, 34);
+  if (includeCoreBlast && sparks.length < MAX_ACTIVE_SPARKS) {
+    sparks.push({
+      x,
+      y,
+      life: 1,
+      maxLife: 1,
+      color: '#F97316',
+      radius,
+      kind: 'iron_explosion',
+    });
+  }
+
+  const smokeCount = includeCoreBlast ? 4 : 1;
+  for (let i = 0; i < smokeCount && sparks.length < MAX_ACTIVE_SPARKS; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 10 + Math.random() * 22;
+    const maxLife = 0.72 + Math.random() * 0.35;
+    sparks.push({
+      x: x + (Math.random() - 0.5) * 6,
+      y: y + (Math.random() - 0.5) * 6,
+      z: 4 + Math.random() * 8,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - 6,
+      vz: 26 + Math.random() * 28,
+      life: maxLife,
+      maxLife,
+      color: i % 2 === 0 ? '#334155' : '#1E293B',
+      radius: (includeCoreBlast ? 8.5 : 5.5) + Math.random() * 5,
+      kind: 'explosion_smoke',
+    });
+  }
+
+  const emberCap = Math.min(MAX_ACTIVE_SPARKS, MAX_SCATTER_SPARKS + 24);
+  const emberCount = includeCoreBlast ? 8 : 3;
+  for (let i = 0; i < emberCount && sparks.length < emberCap; i++) {
+    const ang = (Math.PI * 2 * i) / emberCount + (Math.random() - 0.5) * 0.6;
+    const spd = 38 + Math.random() * 68;
+    const maxLife = 0.55 + Math.random() * 0.35;
+    sparks.push({
+      x: x + (Math.random() - 0.5) * 4,
+      y: y + (Math.random() - 0.5) * 4,
+      z: 4 + Math.random() * 8,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - 10,
+      vz: 66 + Math.random() * 84,
+      life: maxLife,
+      maxLife,
+      color: IRON_EMBER_COLORS[i % IRON_EMBER_COLORS.length],
+      radius: 2.6 + Math.random() * 2.2,
+      kind: 'explosion_ember',
+    });
+  }
 }
 
 function spawnBoneBurst(sparks: ImpactSpark[], x: number, y: number, count: number): void {
@@ -251,7 +314,10 @@ export function createSimulationState(
       mass: ballMass,
       inGutter: false,
       rotation: 0,
-      trail: isEnergyBallId(ballProfile.id) ? [{ x: clampedStartX, y: BALL_START_Y }] : [],
+      trail:
+        isEnergyBallId(ballProfile.id) || ballProfile.id === 'tekyu'
+          ? [{ x: clampedStartX, y: BALL_START_Y }]
+          : [],
     },
     pins,
     sparks: [],
@@ -385,35 +451,41 @@ export function stepPhysics(
             const hitY = ball.y + ny * ball.radius;
             const ballId = ball.profile.id;
             const isEnergy = isEnergyBallId(ballId);
+            const isIron = ballId === 'tekyu';
             const energyBlastColor =
               ballId === 'blue' ? '#38BDF8' : ballId === 'weakblue' ? '#BAE6FD' : '#F59E0B';
             const energyRadiusScale = ballId === 'weakblue' ? 0.78 : 1;
-            state.sparks.push({
-              x: hitX,
-              y: hitY,
-              life: 1,
-              color: isEnergy
-                ? energyBlastColor
-                : ballId === 'banana'
-                ? '#FACC15'
-                : ballId === 'heart'
-                ? '#F472B6'
-                : ballId === 'skul'
-                ? '#E2E8F0'
-                : pin.profile.stability === 'S' || pin.profile.stability === 'A'
-                ? '#38BDF8'
-                : '#F59E0B',
-              radius: isEnergy
-                ? clamp(Math.abs(j) / 26, 18, 32) * energyRadiusScale
-                : clamp(Math.abs(j) / 60, 4, 15),
-              kind: isEnergy ? 'energy_blast' : 'standard',
-            });
-            if (ballId === 'banana') {
-              spawnBananaBurst(state.sparks, hitX, hitY, 4);
-            } else if (ballId === 'heart') {
-              spawnHeartBurst(state.sparks, hitX, hitY, 5);
-            } else if (ballId === 'skul') {
-              spawnBoneBurst(state.sparks, hitX, hitY, 3);
+
+            if (isIron) {
+              spawnIronExplosion(state.sparks, hitX, hitY, Math.abs(j), true);
+            } else {
+              state.sparks.push({
+                x: hitX,
+                y: hitY,
+                life: 1,
+                color: isEnergy
+                  ? energyBlastColor
+                  : ballId === 'banana'
+                  ? '#FACC15'
+                  : ballId === 'heart'
+                  ? '#F472B6'
+                  : ballId === 'skul'
+                  ? '#E2E8F0'
+                  : pin.profile.stability === 'S' || pin.profile.stability === 'A'
+                  ? '#38BDF8'
+                  : '#F59E0B',
+                radius: isEnergy
+                  ? clamp(Math.abs(j) / 26, 18, 32) * energyRadiusScale
+                  : clamp(Math.abs(j) / 60, 4, 15),
+                kind: isEnergy ? 'energy_blast' : 'standard',
+              });
+              if (ballId === 'banana') {
+                spawnBananaBurst(state.sparks, hitX, hitY, 4);
+              } else if (ballId === 'heart') {
+                spawnHeartBurst(state.sparks, hitX, hitY, 5);
+              } else if (ballId === 'skul') {
+                spawnBoneBurst(state.sparks, hitX, hitY, 3);
+              }
             }
 
             callbacks?.onPinHit?.(
@@ -498,33 +570,38 @@ export function stepPhysics(
               const midY = (a.y + b.y) * 0.5;
               const ballId = ball.profile.id;
               const isEnergy = isEnergyBallId(ballId);
+              const isIron = ballId === 'tekyu';
               const isBlueEnergy = ballId === 'blue' || ballId === 'weakblue';
-              state.sparks.push({
-                x: midX,
-                y: midY,
-                life: isEnergy ? 0.95 : 0.8,
-                color: isEnergy
-                  ? isBlueEnergy
-                    ? state.sparks.length % 3 === 0
-                      ? '#E0F2FE'
-                      : '#38BDF8'
-                    : state.sparks.length % 3 === 0
-                    ? '#38BDF8'
-                    : '#FBBF24'
-                  : ballId === 'heart'
-                  ? '#F472B6'
-                  : ballId === 'skul'
-                  ? '#F1F5F9'
-                  : '#FBBF24',
-                radius: isEnergy ? (ballId === 'weakblue' ? 8.5 : 11) : 6,
-                kind: 'standard',
-              });
-              if (ballId === 'banana') {
-                spawnBananaBurst(state.sparks, midX, midY, 1);
-              } else if (ballId === 'heart') {
-                spawnHeartBurst(state.sparks, midX, midY, 1);
-              } else if (ballId === 'skul' && state.sparks.length % 2 === 0) {
-                spawnBoneBurst(state.sparks, midX, midY, 1);
+              if (isIron) {
+                spawnIronExplosion(state.sparks, midX, midY, Math.abs(j), false);
+              } else {
+                state.sparks.push({
+                  x: midX,
+                  y: midY,
+                  life: isEnergy ? 0.95 : 0.8,
+                  color: isEnergy
+                    ? isBlueEnergy
+                      ? state.sparks.length % 3 === 0
+                        ? '#E0F2FE'
+                        : '#38BDF8'
+                      : state.sparks.length % 3 === 0
+                      ? '#38BDF8'
+                      : '#FBBF24'
+                    : ballId === 'heart'
+                    ? '#F472B6'
+                    : ballId === 'skul'
+                    ? '#F1F5F9'
+                    : '#FBBF24',
+                  radius: isEnergy ? (ballId === 'weakblue' ? 8.5 : 11) : 6,
+                  kind: 'standard',
+                });
+                if (ballId === 'banana') {
+                  spawnBananaBurst(state.sparks, midX, midY, 1);
+                } else if (ballId === 'heart') {
+                  spawnHeartBurst(state.sparks, midX, midY, 1);
+                } else if (ballId === 'skul' && state.sparks.length % 2 === 0) {
+                  spawnBoneBurst(state.sparks, midX, midY, 1);
+                }
               }
             }
           }
@@ -583,7 +660,12 @@ export function stepPhysics(
 
   if (state.ball.y > -10) {
     state.ball.trail.push({ x: state.ball.x, y: state.ball.y });
-    const maxTrailLen = isEnergyBallId(state.ball.profile.id) ? 240 : 22;
+    const ballId = state.ball.profile.id;
+    const maxTrailLen = isEnergyBallId(ballId)
+      ? 240
+      : ballId === 'tekyu'
+      ? 38
+      : 22;
     if (state.ball.trail.length > maxTrailLen) {
       state.ball.trail.shift();
     }
@@ -621,8 +703,30 @@ export function stepPhysics(
       sp.vz = (sp.vz ?? 0) - 96 * dt;
       sp.rot = (sp.rot ?? 0) + (sp.rotVel ?? 0) * dt;
       sp.life -= dt;
+    } else if (sp.kind === 'explosion_ember') {
+      const drag = Math.exp(-1.2 * dt);
+      sp.vx = (sp.vx ?? 0) * drag;
+      sp.vy = (sp.vy ?? 0) * drag;
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.z = (sp.z ?? 0) + (sp.vz ?? 0) * dt;
+      sp.vz = (sp.vz ?? 0) - 260 * dt;
+      if (sp.z <= 0) {
+        sp.z = 0;
+        sp.vz = Math.abs(sp.vz ?? 0) * 0.38;
+      }
+      sp.life -= dt;
+    } else if (sp.kind === 'explosion_smoke') {
+      const drag = Math.exp(-2.4 * dt);
+      sp.vx = (sp.vx ?? 0) * drag;
+      sp.vy = (sp.vy ?? 0) * drag;
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.z = (sp.z ?? 0) + (sp.vz ?? 0) * dt;
+      sp.life -= dt;
     } else {
-      const decayRate = sp.kind === 'energy_blast' ? 1.75 : 3.2;
+      const decayRate =
+        sp.kind === 'iron_explosion' ? 1.95 : sp.kind === 'energy_blast' ? 1.75 : 3.2;
       sp.life -= dt * decayRate;
     }
     if (sp.life <= 0) {

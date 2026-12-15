@@ -15,11 +15,14 @@ import { soundFx } from '../audio/soundFx';
 import { getCrestChromaMode, preloadPinCutouts, useCutoutImage } from '../utils/chromaKey';
 import { OpponentTeam, PinProfile, TournamentState } from '../types/game';
 import { RankBadge } from './RankBadge';
+import { ChestArtwork } from './GearVisuals';
 
 interface TournamentBracketScreenProps {
   tournament: TournamentState;
+  pendingTournamentGoldChests: number;
   onSelectOpponent: (team: OpponentTeam) => void;
   onOpenFormation: () => void;
+  onOpenPendingGoldChest: () => void;
   onRestartTournament: () => void;
   onBackToTitle: () => void;
 }
@@ -95,8 +98,10 @@ const CandidateTeamCard: React.FC<{
 
 export const TournamentBracketScreen: React.FC<TournamentBracketScreenProps> = ({
   tournament,
+  pendingTournamentGoldChests,
   onSelectOpponent,
   onOpenFormation,
+  onOpenPendingGoldChest,
   onRestartTournament,
   onBackToTitle,
 }) => {
@@ -163,7 +168,7 @@ export const TournamentBracketScreen: React.FC<TournamentBracketScreenProps> = (
     [tournament.defeatedTeamIds]
   );
 
-  const isPlayableRound = tournament.currentMatch <= 4;
+  const isPlayableRound = tournament.currentMatch <= 5;
 
   return (
     <div className="min-h-[100dvh] flex flex-col bg-[#090F1D] text-white max-w-md mx-auto">
@@ -268,6 +273,9 @@ export const TournamentBracketScreen: React.FC<TournamentBracketScreenProps> = (
               );
             })}
           </div>
+          <p className="mt-2.5 text-[10px] text-slate-400 leading-snug">
+            ※ 勝利数・総倒ピン数が同数の場合は各ゲームの倒ピン数（10本→0本）の回数で判定し、完全同点なら決着まで1ゲームずつサドンデスを実施します。
+          </p>
         </div>
 
         {/* My Player & Squad Status */}
@@ -320,7 +328,7 @@ export const TournamentBracketScreen: React.FC<TournamentBracketScreenProps> = (
           </button>
         </div>
 
-        {/* Opponent Picker for Round 1, Round 2, QuarterFinal (3), Semi-Final (4) */}
+        {/* Opponent Picker for Round 1..4 & Final (Match 5) */}
         {isPlayableRound ? (
           <div className="space-y-2.5">
             <div className="flex items-center justify-between px-1">
@@ -341,6 +349,18 @@ export const TournamentBracketScreen: React.FC<TournamentBracketScreenProps> = (
               </div>
             )}
 
+            {tournament.currentMatch === 5 && (
+              <div className="rounded-2xl bg-gradient-to-r from-amber-500/20 via-yellow-500/10 to-slate-900 border border-amber-400/55 px-3 py-2.5 flex items-center gap-2.5">
+                <ChestArtwork chestId="gold" className="w-10 h-9 shrink-0" />
+                <div className="text-[11px] leading-snug text-amber-100">
+                  <div className="font-black text-amber-300">
+                    決勝戦 FINAL！優勝で「ゴールド宝箱 ×1」獲得！
+                  </div>
+                  <div>広告視聴なしで即開封可能（1大会1回限定 · 途中敗退時は獲得不可）</div>
+                </div>
+              </div>
+            )}
+
             <div className="space-y-2">
               {candidates.map((team) => (
                 <CandidateTeamCard
@@ -353,35 +373,57 @@ export const TournamentBracketScreen: React.FC<TournamentBracketScreenProps> = (
             </div>
           </div>
         ) : (
-          /* Match 5 Final Checkpoint after clearing Semi-Final */
-          <div className="rounded-2xl bg-slate-900 border border-amber-400/45 p-4 space-y-3">
+          /* Tournament Champion Showcase (Match 5 Cleared -> currentMatch === 6) */
+          <div className="rounded-2xl bg-gradient-to-b from-amber-950/45 via-slate-900 to-slate-950 border-2 border-amber-400/65 p-4 space-y-3 shadow-[0_12px_36px_rgba(245,158,11,0.2)]">
             <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-400/50 flex items-center justify-center text-amber-300 shrink-0">
-                <Trophy className="w-5 h-5" />
+              <div className="w-11 h-11 rounded-xl bg-amber-400/25 border border-amber-300/65 flex items-center justify-center text-amber-300 shrink-0">
+                <Trophy className="w-6 h-6" />
               </div>
               <div>
-                <div className="font-display text-[10px] font-black tracking-[0.16em] text-amber-300 uppercase">
-                  SEMI-FINAL CLEARED · FINALIST
+                <div className="font-display text-[10px] font-black tracking-[0.18em] text-amber-300 uppercase">
+                  WORLD PIN STRIKE CUP · CHAMPION
                 </div>
                 <h2 className="text-base font-black text-white">
-                  Final 進出＆プレイヤー保存完了！
+                  全5試合制覇！トーナメント完全優勝！
                 </h2>
               </div>
             </div>
 
+            {pendingTournamentGoldChests > 0 && (
+              <div className="rounded-2xl bg-gradient-to-r from-amber-500/25 via-yellow-500/15 to-amber-500/20 border-2 border-amber-300 p-3 space-y-2.5">
+                <div className="flex items-center gap-3">
+                  <ChestArtwork chestId="gold" className="w-12 h-11 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <div className="font-display text-[10px] font-black tracking-wider text-amber-300 uppercase">
+                      CHAMPIONSHIP REWARD · 広告なし
+                    </div>
+                    <div className="text-sm font-black text-white">
+                      優勝報酬：ゴールド宝箱 ×{pendingTournamentGoldChests}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playSnap();
+                    onOpenPendingGoldChest();
+                  }}
+                  className="w-full min-h-[44px] rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-sm shadow-[0_3px_0_#92400E] cursor-pointer"
+                >
+                  ゴールド宝箱を開封する！
+                </button>
+              </div>
+            )}
+
             <div className="rounded-xl bg-emerald-950/50 border border-emerald-500/40 px-3 py-2.5 text-xs text-emerald-100 leading-relaxed">
               <span className="font-bold text-emerald-300">「{tournament.playerName}」</span>
-              は永久保存されました！今後トーナメントで敗退しても消えず、「フォーメーション設定」や「選手名鑑」からトレーニング戦へいつでも投入できます。
+              の完全制覇データが保存されました！今後も「フォーメーション設定」や「選手名鑑」からいつでも活躍させられます。
             </div>
-
-            <p className="text-xs text-slate-300 leading-relaxed">
-              決勝戦「Final」は次回アップデートで実装予定です。現在の進行状況とスカウトした仲間もセーブされています。
-            </p>
 
             {tournament.benchPins.length > 0 && (
               <div className="rounded-xl bg-slate-950/80 border border-slate-800 p-2.5 space-y-1.5">
                 <div className="text-[11px] font-bold text-emerald-300">
-                  現在のベンチメンバー（{tournament.benchPins.length}名）
+                  制覇メンバー・ベンチ（{tournament.benchPins.length}名）
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {tournament.benchPins.map((bp) => (

@@ -78,18 +78,22 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
                 </div>
               </div>
 
-              <div className="bg-slate-800/70 border border-slate-700/70 rounded-2xl p-4 space-y-3 text-xs text-slate-200 leading-relaxed">
+              <div className="bg-slate-800/70 border border-slate-700/70 rounded-2xl p-4 space-y-2.5 text-xs text-slate-200 leading-relaxed">
                 <p>
                   <strong className="text-white">・交互攻撃（表・裏）：</strong>
-                  各ラウンドでプレイヤー（表）とCPU（裏）が1回ずつ投球します。攻撃時は相手陣形を崩し、守備時は自分の陣形で耐えます。
+                  各ラウンドでプレイヤー（表）とCPU（裏）が1回ずつ投球します。
                 </p>
                 <p>
                   <strong className="text-white">・ラウンド勝敗：</strong>
-                  1投で倒したピンの本数が多い方がラウンド勝利！同数なら引き分けです。
+                  1投で倒したピンが多い方が勝利（同数なら引き分け）。先に<span className="text-amber-300 font-bold">3勝</span>、または5ラウンド終了時に勝利数が多い方が勝ちです。
                 </p>
                 <p>
-                  <strong className="text-white">・試合の決着：</strong>
-                  先に<span className="text-amber-300 font-bold">3勝</span>したチームが勝利。5ラウンド終了時に同勝数の場合は、引き分けおよび総倒ピン数で勝敗を決めます。
+                  <strong className="text-sky-300">・同勝数＆総倒ピンも同じ場合：</strong>
+                  まず総倒ピン数で比較し、それも同じなら5ゲームの各倒ピン数を<span className="text-amber-300 font-bold">10本から順に比較</span>します（例：自分が「7・4・8・9・9」、相手が「8・4・8・9・8」なら9本が2回の自分が勝ち）。
+                </p>
+                <p>
+                  <strong className="text-amber-300">・完全同点の最終決着：</strong>
+                  倒ピン数の内訳まで全て同じ場合、<span className="text-slate-300 font-bold">トレーニング戦</span>は引き分け終了、<span className="text-rose-300 font-bold">トーナメント大会</span>は決着がつくまで1ゲームずつ<span className="text-amber-300 font-bold">サドンデス</span>を行います。
                 </p>
               </div>
             </div>
@@ -120,7 +124,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ onClose }) => {
                   高いほど衝撃を吸収し、周囲の味方ピンへの連鎖転倒を防ぎます。
                 </p>
                 <p className="pt-1 border-t border-slate-700/80">
-                  基本の三角形に加え、<strong className="text-white">4-3-3 / 4-2-3-1 / 5-3-2 / 4-4-2</strong> の陣形ベースから10本を自由にドラッグ配置できます。
+                  基本の三角形に加え、<strong className="text-white">4-3-3 / 4-2-3-1 / 3-4-2-1 / 4-4-2</strong> の陣形ベースから10本を自由にドラッグ配置できます。
                 </p>
               </div>
             </div>

@@ -517,6 +517,72 @@
     0px 2px 3px rgba(120, 42, 0, 0.28);
 }
 
+@keyframes chestWobbleBurst {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  18% {
+    transform: scale(1.06) rotate(-7deg) translateY(-3px);
+  }
+  36% {
+    transform: scale(1.09) rotate(7deg) translateY(-5px);
+  }
+  54% {
+    transform: scale(1.13) rotate(-9deg) translateY(-7px);
+  }
+  72% {
+    transform: scale(1.18) rotate(8deg) translateY(-9px);
+  }
+  90% {
+    transform: scale(1.24) rotate(-3deg) translateY(-12px);
+  }
+  100% {
+    transform: scale(1.28) rotate(0deg) translateY(-10px);
+  }
+}
+
+@keyframes chestLightFlash {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  45% {
+    opacity: 0.95;
+    transform: scale(1.35);
+  }
+  100% {
+    opacity: 0.2;
+    transform: scale(1.9);
+  }
+}
+
+@keyframes levelUpPulse {
+  0% {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-chest-wobble {
+  animation: chestWobbleBurst 780ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-chest-flash {
+  animation: chestLightFlash 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-level-up {
+  animation: levelUpPulse 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-broadcast-left,
   .animate-broadcast-right,
@@ -543,7 +609,10 @@
   .animate-start-blink,
   .animate-start-aura,
   .animate-start-sheen,
-  .animate-start-exit {
+  .animate-start-exit,
+  .animate-chest-wobble,
+  .animate-chest-flash,
+  .animate-level-up {
     animation: none !important;
   }
 }

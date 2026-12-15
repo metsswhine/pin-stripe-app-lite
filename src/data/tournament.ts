@@ -28,6 +28,8 @@ export const SEMI_FINAL_BOSS_IDS = [
   'bronze_titans',
 ] as const;
 
+export const FINAL_BOSS_IDS = ['jurassic_dinosaurs'] as const;
+
 export interface TournamentMatchMeta {
   round: number;
   title: string;
@@ -56,7 +58,7 @@ export const TOURNAMENT_MATCH_META: TournamentMatchMeta[] = [
     title: 'QuarterFinal',
     eng: 'QUARTERFINAL',
     subtitle: 'ELITE CONTENDERS',
-    poolDesc: '侍・騎士・銅像を除く上位＆実力派からランダム選出された5チーム',
+    poolDesc: '侍・騎士・銅像・恐竜を除く上位＆実力派からランダム選出された5チーム',
   },
   {
     round: 4,
@@ -70,7 +72,7 @@ export const TOURNAMENT_MATCH_META: TournamentMatchMeta[] = [
     title: 'Final',
     eng: 'FINAL',
     subtitle: 'GRAND CHAMPIONSHIP',
-    poolDesc: '次回アップデートで実装予定',
+    poolDesc: '優勝決定戦！最強「JURASSIC DINOS」を倒してゴールド宝箱を獲得しよう',
   },
 ];
 
@@ -157,7 +159,7 @@ export function saveGraduatedCustomPlayer(
     pin: {
       ...customPin,
       id,
-      role: achievedRound >= 5 ? 'FINALIST' : 'SEMI-FINAL WINNER',
+      role: achievedRound >= 6 ? 'TOURNAMENT CHAMPION' : achievedRound >= 5 ? 'FINALIST' : 'SEMI-FINAL WINNER',
     },
     achievedRound,
     savedAt: Date.now(),
@@ -246,6 +248,8 @@ export function getCandidatesForMatch(
   const notDefeated = (t: OpponentTeam) => !defeatedTeamIds.includes(t.id);
   const isSemiBoss = (t: OpponentTeam) =>
     (SEMI_FINAL_BOSS_IDS as readonly string[]).includes(t.id);
+  const isFinalBoss = (t: OpponentTeam) =>
+    (FINAL_BOSS_IDS as readonly string[]).includes(t.id);
 
   // Round 1: 5 random Lower-tier teams
   if (matchNumber === 1) {
@@ -261,10 +265,10 @@ export function getCandidatesForMatch(
     return shuffleArray(fallback).slice(0, 5).map((t) => t.id);
   }
 
-  // Round 3 (QuarterFinal): Upper-tier excluding Samurai/Knights/Bronze (+ strongest undefeated Mid-tier to reach 5)
+  // Round 3 (QuarterFinal): Upper-tier excluding Semi/Final bosses (+ strongest undefeated Mid-tier to reach 5)
   if (matchNumber === 3) {
     const upperNonBoss = RIVAL_TEAMS.filter(
-      (t) => t.tier === '上位' && !isSemiBoss(t) && notDefeated(t)
+      (t) => t.tier === '上位' && !isSemiBoss(t) && !isFinalBoss(t) && notDefeated(t)
     );
     const strongMidPool = RIVAL_TEAMS.filter(
       (t) => t.tier === '中位' && notDefeated(t)
@@ -275,7 +279,6 @@ export function getCandidatesForMatch(
 
     const upperPick = shuffleArray(upperNonBoss);
     const neededFromMid = Math.max(0, 5 - upperPick.length);
-    // Sample from top undefeated mid-tier contenders so QuarterFinal feels like an elite step up
     const topMidWindow = strongMidPool.slice(0, Math.max(neededFromMid + 3, 7));
     const midPick = shuffleArray(topMidWindow).slice(0, neededFromMid);
     const combined = shuffleArray([...upperPick, ...midPick]);
@@ -286,7 +289,11 @@ export function getCandidatesForMatch(
 
     const fallback = shuffleArray(
       RIVAL_TEAMS.filter(
-        (t) => t.tier !== '特別' && !isSemiBoss(t) && !combined.some((c) => c.id === t.id)
+        (t) =>
+          t.tier !== '特別' &&
+          !isSemiBoss(t) &&
+          !isFinalBoss(t) &&
+          !combined.some((c) => c.id === t.id)
       )
     );
     return [...combined, ...fallback].slice(0, 5).map((t) => t.id);
@@ -295,6 +302,20 @@ export function getCandidatesForMatch(
   // Round 4 (Semi-Final): Strictly Samurai, Knights, and Bronze Titans (3 teams)
   if (matchNumber === 4) {
     return SEMI_FINAL_BOSS_IDS.filter((id) => RIVAL_TEAMS.some((t) => t.id === id));
+  }
+
+  // Round 5 (Final): Grand Championship vs Jurassic Dinosaurs (with fallback to strongest undefeated)
+  if (matchNumber === 5) {
+    const finalBosses = FINAL_BOSS_IDS.filter((id) => RIVAL_TEAMS.some((t) => t.id === id));
+    if (finalBosses.length > 0) return finalBosses;
+    const strongest = [...RIVAL_TEAMS]
+      .sort(
+        (a, b) =>
+          b.attackRating + b.defenseRating + b.curveRating - (a.attackRating + a.defenseRating + a.curveRating)
+      )
+      .slice(0, 1)
+      .map((t) => t.id);
+    return strongest;
   }
 
   return [];
@@ -341,6 +362,8 @@ export function createInitialTournamentState(
     upgradePoints: 0,
     pendingDraftTeamId: null,
     isEliminated: false,
+    isChampion: false,
+    championChestGranted: false,
     savedGraduatedPlayerId: null,
   };
 }

@@ -289,40 +289,48 @@ export const FormationEditor: React.FC<FormationEditorProps> = ({
           </div>
         </button>
 
-        {/* Reference Formation Presets (基本 + Soccer) + Save/Load */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          {FORMATION_PRESETS.map((preset, idx) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => applyPreset(idx)}
-              className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-sky-400 font-display text-xs font-bold text-white whitespace-nowrap shrink-0 active:scale-[0.97] transition-all cursor-pointer"
-            >
-              {idx === 0 && <RotateCcw className="w-3 h-3 inline mr-1 -mt-0.5 text-sky-400" />}
-              {preset.shortName}
-            </button>
-          ))}
-          {!disableGlobalSave && (
-            <>
+        {/* Reference Formation Presets (基本 + Soccer) + Visible Save/Load Bar */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold text-slate-400 px-0.5">
+              陣形プリセット
+            </span>
+            {!disableGlobalSave && (
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  className="min-h-[32px] px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold whitespace-nowrap shrink-0 flex items-center gap-1 active:scale-[0.97] cursor-pointer"
+                >
+                  <Bookmark className="w-3 h-3" />
+                  <span>保存</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLoad}
+                  disabled={!hasSavedSlot}
+                  className="min-h-[32px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-slate-100 whitespace-nowrap shrink-0 flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                >
+                  <FolderOpen className="w-3 h-3 text-sky-400" />
+                  <span>読込</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-5 gap-1.5">
+            {FORMATION_PRESETS.map((preset, idx) => (
               <button
+                key={preset.id}
                 type="button"
-                onClick={handleSave}
-                className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap shrink-0 flex items-center gap-1 active:scale-[0.97] cursor-pointer"
+                onClick={() => applyPreset(idx)}
+                className="min-h-[36px] px-1 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-sky-400 font-display text-[11px] sm:text-xs font-bold text-white whitespace-nowrap flex items-center justify-center gap-0.5 active:scale-[0.97] transition-all cursor-pointer"
               >
-                <Bookmark className="w-3 h-3" />
-                <span>保存</span>
+                {idx === 0 && <RotateCcw className="w-3 h-3 shrink-0 text-sky-400" />}
+                <span>{preset.shortName}</span>
               </button>
-              <button
-                type="button"
-                onClick={handleLoad}
-                disabled={!hasSavedSlot}
-                className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 whitespace-nowrap shrink-0 flex items-center gap-1 disabled:opacity-40 cursor-pointer"
-              >
-                <FolderOpen className="w-3 h-3" />
-                <span>読込</span>
-              </button>
-            </>
-          )}
+            ))}
+          </div>
         </div>
 
         {/* Toast Feedback */}

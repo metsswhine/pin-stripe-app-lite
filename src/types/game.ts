@@ -45,6 +45,7 @@ export interface BallProfile {
   tagline: string;
   trailDesc: string;
   effectTag: string;
+  rarity: GearRarity;
   color: string;
   lightColor: string;
   darkColor: string;
@@ -71,6 +72,67 @@ export type EquipmentSlotType = 'ball' | 'armSupporter' | 'glove' | 'shoes';
 export type GearSlotType = 'armSupporter' | 'glove' | 'shoes';
 
 export type GearRarity = 'COMMON' | 'RARE' | 'EPIC' | 'LEGEND';
+
+export type ChestTypeId = 'normal' | 'silver' | 'gold';
+
+export type ChestOpenSource = 'STORE_COIN' | 'STORE_RUBY' | 'STORE_AD' | 'TOURNAMENT_WIN';
+
+export interface EquipmentStatsDelta {
+  powerBonus: number;
+  curveBonus: number;
+  speedBonus: number;
+}
+
+export interface ChestDropTable {
+  COMMON: number;
+  RARE: number;
+  EPIC: number;
+  LEGEND: number;
+}
+
+export interface UnifiedEquipmentEntry {
+  key: string; // e.g. 'ball:normal' or 'gear:arm_dino'
+  category: EquipmentSlotType;
+  id: string;
+  name: string;
+  description: string;
+  rarity: GearRarity;
+  accentColor: string;
+  ball?: BallProfile;
+  gear?: GearItem;
+}
+
+export interface ChestOpenResult {
+  chestId: ChestTypeId;
+  source: ChestOpenSource;
+  entry: UnifiedEquipmentEntry;
+  isDuplicate: boolean;
+  ticketsAwarded: number;
+  newLevel: number;
+  totalTicketsAfter: number;
+  openedAt: number;
+}
+
+export interface ChestHistoryEntry {
+  id: string;
+  chestId: ChestTypeId;
+  source: ChestOpenSource;
+  itemKey: string;
+  itemName: string;
+  category: EquipmentSlotType;
+  rarity: GearRarity;
+  isDuplicate: boolean;
+  ticketsAwarded: number;
+  openedAt: number;
+}
+
+export interface EquipmentInventoryState {
+  ballLevels: Record<string, number>; // BallTypeId -> 1..5
+  gearLevels: Record<string, number>; // GearItem.id -> 1..5
+  upgradeTickets: number;
+  pendingTournamentGoldChests: number;
+  chestHistory: ChestHistoryEntry[];
+}
 
 export interface GearItem {
   id: string;
@@ -239,6 +301,23 @@ export interface RoundScore {
   winner: RoundWinner;
 }
 
+export type MatchTiebreakKind =
+  | 'WINS'
+  | 'TOTAL_PINS'
+  | 'HIGH_SCORE_COUNT'
+  | 'SUDDEN_DEATH'
+  | 'EXACT_DRAW';
+
+export interface MatchOutcomeDetail {
+  winner: TeamSide | 'DRAW';
+  tiebreaker: boolean;
+  reason: MatchTiebreakKind;
+  decidingPinCount?: number;
+  playerPinCount?: number;
+  cpuPinCount?: number;
+  suddenDeathRound?: number;
+}
+
 export interface TournamentState {
   playerName: string;
   skinId: string;
@@ -247,13 +326,15 @@ export interface TournamentState {
   benchPins: PinProfile[];  // Recruited pins waiting on bench
   positions: PinPosition[];
   ballId: BallTypeId;
-  currentMatch: number; // 1..5
+  currentMatch: number; // 1..5 (6 = Champion)
   round1CandidateIds: string[];
   roundCandidateIds?: string[];
   defeatedTeamIds: string[];
   upgradePoints: number;
   pendingDraftTeamId: string | null;
   isEliminated?: boolean;
+  isChampion?: boolean;
+  championChestGranted?: boolean;
   savedGraduatedPlayerId?: string | null;
 }
 
@@ -350,7 +431,15 @@ export interface ImpactSpark {
   maxLife?: number;
   color: string;
   radius: number;
-  kind?: 'standard' | 'energy_blast' | 'banana_piece' | 'heart_piece' | 'bone_piece';
+  kind?:
+    | 'standard'
+    | 'energy_blast'
+    | 'banana_piece'
+    | 'heart_piece'
+    | 'bone_piece'
+    | 'iron_explosion'
+    | 'explosion_ember'
+    | 'explosion_smoke';
 }
 
 export interface SimulationState {
