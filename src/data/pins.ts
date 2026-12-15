@@ -50,6 +50,8 @@ export const KOREA_TEAM_IMAGE = '/assets/aistudio/korea.jpg';
 export const FRANCE_TEAM_IMAGE = '/assets/aistudio/france.jpg';
 export const BUNNY_TEAM_IMAGE = '/assets/aistudio/バニーガール.jpg';
 export const PIRATES_TEAM_IMAGE = '/assets/aistudio/pirates.jpg';
+export const BODYBUILDER_TEAM_IMAGE = '/assets/aistudio/ボディビルダー.jpg';
+export const DINO_TEAM_IMAGE = '/assets/aistudio/恐竜.jpg';
 export const FORMATION_WHITE_DISC_IMAGE =
   '/assets/aistudio/Blue_background_with_white_disc_6a66a42a_82743f58.jpg';
 
@@ -362,6 +364,32 @@ export const PIRATES_PIN_IMAGES: string[] = [
   '/assets/aistudio/pi10.jpg',
 ];
 
+export const BODYBUILDER_PIN_IMAGES: string[] = [
+  '/assets/aistudio/bo01.jpg',
+  '/assets/aistudio/bo02.jpg',
+  '/assets/aistudio/bo03.jpg',
+  '/assets/aistudio/bo04.jpg',
+  '/assets/aistudio/bo05.jpg',
+  '/assets/aistudio/bo06.jpg',
+  '/assets/aistudio/bo07.jpg',
+  '/assets/aistudio/bo08.jpg',
+  '/assets/aistudio/bo09.jpg',
+  '/assets/aistudio/bo10.jpg',
+];
+
+export const DINO_PIN_IMAGES: string[] = [
+  '/assets/aistudio/dino01.jpg',
+  '/assets/aistudio/dino02.jpg',
+  '/assets/aistudio/dino03.jpg',
+  '/assets/aistudio/dino04.jpg',
+  '/assets/aistudio/dino05.jpg',
+  '/assets/aistudio/dino06.jpg',
+  '/assets/aistudio/dino07.jpg',
+  '/assets/aistudio/dino08.jpg',
+  '/assets/aistudio/dino09.jpg',
+  '/assets/aistudio/dino10.jpg',
+];
+
 export const RANK_ORDER: Rank[] = ['S', 'A', 'B', 'C', 'D', 'E', 'F'];
 
 export const RANK_STYLE: Record<Rank, { bg: string; text: string; bar: number; label: string }> = {
@@ -646,7 +674,7 @@ export const BALL_TYPES: BallProfile[] = [
   {
     id: 'dino',
     name: 'ディノ',
-    tagline: '重厚な鱗と鋭い瞳を宿す恐竜チーム使用予定の最強級ボール。全能力が+20に跳ね上がる！',
+    tagline: '重厚な鱗と鋭い瞳を宿す恐竜チーム専用の最強級ボール。全能力が+20に跳ね上がる！',
     trailDesc: 'エンシェントフレア軌道 · オール+20',
     effectTag: 'APEX +20',
     color: '#65A30D',
@@ -1709,6 +1737,68 @@ export const RIVAL_TEAMS: OpponentTeam[] = [
       { id: 'bz8', number: 8, name: 'Seeker Pandora', role: 'Relic Hunter', stripeColor: '#B45309', imageUrl: BRONZE_PIN_IMAGES[7], imageChroma: 'green', size: 'C', weight: 'A', stability: 'A' },
       { id: 'bz9', number: 9, name: 'Giant Heracles', role: 'Pickaxe Titan', stripeColor: '#451A03', imageUrl: BRONZE_PIN_IMAGES[8], imageChroma: 'green', size: 'S', weight: 'S', stability: 'A' },
       { id: 'bz10', number: 10, name: 'Scholar Athena', role: 'Scroll Keeper', stripeColor: '#CA8A04', imageUrl: BRONZE_PIN_IMAGES[9], imageChroma: 'green', size: 'B', weight: 'A', stability: 'S' },
+    ],
+  },
+  {
+    id: 'bodybuilders_pro',
+    slotNumber: 26,
+    tier: '上位',
+    name: 'BODYBUILDERS',
+    country: 'USA',
+    city: 'VENICE BEACH',
+    styleTag: '上位軍団・鋼の肉体＆ビッグサイズ軍団',
+    crestImage: BODYBUILDER_TEAM_IMAGE,
+    crestChroma: 'green_soft',
+    accentColor: '#EA580C',
+    mapX: 18,
+    mapY: 42,
+    attackRating: 9,
+    defenseRating: 9,
+    curveRating: 7,
+    preferredPresets: [3, 0, 2],
+    preferredBalls: ['heavy', 'tekyu', 'balance'],
+    pins: [
+      { id: 'bb1', number: 1, name: 'Arnold Flex', role: 'Muscle Lead', stripeColor: '#1E293B', imageUrl: BODYBUILDER_PIN_IMAGES[0], imageChroma: 'green_soft', size: 'A', weight: 'S', stability: 'A' },
+      { id: 'bb2', number: 2, name: 'Crimson Pump', role: 'Bicep Striker', stripeColor: '#DC2626', imageUrl: BODYBUILDER_PIN_IMAGES[1], imageChroma: 'green_soft', size: 'A', weight: 'A', stability: 'A' },
+      { id: 'bb3', number: 3, name: 'Blue Colossus', role: 'Double Bicep', stripeColor: '#2563EB', imageUrl: BODYBUILDER_PIN_IMAGES[2], imageChroma: 'green_soft', size: 'S', weight: 'S', stability: 'A' },
+      { id: 'bb4', number: 4, name: 'Gold Champion', role: 'Belt Sovereign', stripeColor: '#EAB308', imageUrl: BODYBUILDER_PIN_IMAGES[3], imageChroma: 'green_soft', size: 'S', weight: 'S', stability: 'S' },
+      { id: 'bb5', number: 5, name: 'Iron Fist', role: 'Steel Guard', stripeColor: '#475569', imageUrl: BODYBUILDER_PIN_IMAGES[4], imageChroma: 'green_soft', size: 'A', weight: 'A', stability: 'S' },
+      { id: 'bb6', number: 6, name: 'Emerald Bulk', role: 'Side Chest', stripeColor: '#16A34A', imageUrl: BODYBUILDER_PIN_IMAGES[5], imageChroma: 'green_soft', size: 'A', weight: 'S', stability: 'A' },
+      { id: 'bb7', number: 7, name: 'Solar Shred', role: 'Core Crusher', stripeColor: '#F97316', imageUrl: BODYBUILDER_PIN_IMAGES[6], imageChroma: 'green_soft', size: 'B', weight: 'A', stability: 'A' },
+      { id: 'bb8', number: 8, name: 'Titan Belt', role: 'Most Muscular', stripeColor: '#7C3AED', imageUrl: BODYBUILDER_PIN_IMAGES[7], imageChroma: 'green_soft', size: 'S', weight: 'S', stability: 'S' },
+      { id: 'bb9', number: 9, name: 'Neon Tricep', role: 'Pose Sweeper', stripeColor: '#EC4899', imageUrl: BODYBUILDER_PIN_IMAGES[8], imageChroma: 'green_soft', size: 'B', weight: 'A', stability: 'A' },
+      { id: 'bb10', number: 10, name: 'Liberty Mass', role: 'Anchor Heavy', stripeColor: '#1D4ED8', imageUrl: BODYBUILDER_PIN_IMAGES[9], imageChroma: 'green_soft', size: 'A', weight: 'S', stability: 'S' },
+    ],
+  },
+  {
+    id: 'jurassic_dinosaurs',
+    slotNumber: 27,
+    tier: '上位',
+    name: 'JURASSIC DINOS',
+    country: 'PANGEA',
+    city: 'LOST VALLEY',
+    styleTag: '最強チーム・太古恐竜の超巨体＆圧倒的破壊力',
+    crestImage: DINO_TEAM_IMAGE,
+    crestChroma: 'green_soft',
+    accentColor: '#65A30D',
+    mapX: 33,
+    mapY: 56,
+    attackRating: 10,
+    defenseRating: 10,
+    curveRating: 10,
+    preferredPresets: [3, 2, 0],
+    preferredBalls: ['dino'],
+    pins: [
+      { id: 'dn1', number: 1, name: 'ティラノサウルス', role: 'Apex Tyrant', stripeColor: '#65A30D', imageUrl: DINO_PIN_IMAGES[0], imageChroma: 'green_soft', size: 'S', weight: 'S', stability: 'S' },
+      { id: 'dn2', number: 2, name: 'ステゴサウルス', role: 'Plate Tank', stripeColor: '#16A34A', imageUrl: DINO_PIN_IMAGES[1], imageChroma: 'green_soft', size: 'S', weight: 'S', stability: 'S' },
+      { id: 'dn3', number: 3, name: 'ヴェロキラプトル', role: 'Raptor Fang', stripeColor: '#D97706', imageUrl: DINO_PIN_IMAGES[2], imageChroma: 'green_soft', size: 'S', weight: 'A', stability: 'A' },
+      { id: 'dn4', number: 4, name: 'ブラキオサウルス', role: 'Sky Titan', stripeColor: '#64748B', imageUrl: DINO_PIN_IMAGES[3], imageChroma: 'green_soft', size: 'S', weight: 'S', stability: 'S' },
+      { id: 'dn5', number: 5, name: 'パラサウロロフス', role: 'Crest Runner', stripeColor: '#EA580C', imageUrl: DINO_PIN_IMAGES[4], imageChroma: 'green_soft', size: 'S', weight: 'S', stability: 'A' },
+      { id: 'dn6', number: 6, name: 'コンプソグナトゥス', role: 'Mini Hunter', stripeColor: '#84CC16', imageUrl: DINO_PIN_IMAGES[5], imageChroma: 'green_soft', size: 'F', weight: 'B', stability: 'S' },
+      { id: 'dn7', number: 7, name: 'アンキロサウルス', role: 'Club Fortress', stripeColor: '#15803D', imageUrl: DINO_PIN_IMAGES[6], imageChroma: 'green_soft', size: 'S', weight: 'S', stability: 'S' },
+      { id: 'dn8', number: 8, name: 'カルノタウルス', role: 'Horn Crusher', stripeColor: '#B91C1C', imageUrl: DINO_PIN_IMAGES[7], imageChroma: 'green_soft', size: 'S', weight: 'S', stability: 'A' },
+      { id: 'dn9', number: 9, name: 'トリケラトプス', role: 'Triple Horn', stripeColor: '#991B1B', imageUrl: DINO_PIN_IMAGES[8], imageChroma: 'green_soft', size: 'S', weight: 'S', stability: 'S' },
+      { id: 'dn10', number: 10, name: 'スピノサウルス', role: 'Sail Emperor', stripeColor: '#0284C7', imageUrl: DINO_PIN_IMAGES[9], imageChroma: 'green_soft', size: 'S', weight: 'S', stability: 'S' },
     ],
   },
 ];

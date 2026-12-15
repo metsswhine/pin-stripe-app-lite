@@ -23,39 +23,123 @@ const ECONOMY_STORAGE_KEY = 'pin_strike_economy_v1';
 // Extensible Gear Catalog for Arm Supporter (POWER), Glove (CURVE), Shoes (SPEED)
 // Starts empty in player inventory (initial equipped = null -> stats = 0)
 export const GEAR_CATALOG: GearItem[] = [
-  // Arm Supporters (POWER)
+  // Arm Supporters (POWER +5..+50, ordered from Ragged to Dino)
   {
-    id: 'arm_rookie_band',
+    id: 'arm_ragged',
     slot: 'armSupporter',
-    name: 'ルーキーリストバンド',
-    description: '手首のブレを抑える軽量サポーター。基本パワーが向上する。',
+    name: 'ボロいサポーター',
+    description: 'ほつれだらけの入門サポーター。わずかにパワーを底上げする。',
     rarity: 'COMMON',
+    powerBonus: 5,
+    curveBonus: 0,
+    speedBonus: 0,
+    accentColor: '#78716C',
+    imageUrl: '/assets/aistudio/arm_ボロい.jpg',
+    imageChroma: 'green_soft',
+  },
+  {
+    id: 'arm_cloth',
+    slot: 'armSupporter',
+    name: '布のサポーター',
+    description: '通気性の良い布製アームサポーター。基本のスイング力が安定する。',
+    rarity: 'COMMON',
+    powerBonus: 10,
+    curveBonus: 0,
+    speedBonus: 0,
+    accentColor: '#D6D3D1',
+    imageUrl: '/assets/aistudio/arm_布.jpg',
+    imageChroma: 'green_soft',
+  },
+  {
+    id: 'arm_sports',
+    slot: 'armSupporter',
+    name: 'スポーツサポーター',
+    description: '伸縮ニットが肘と腕をしっかり支える競技用サポーター。',
+    rarity: 'COMMON',
+    powerBonus: 15,
+    curveBonus: 0,
+    speedBonus: 0,
+    accentColor: '#64748B',
+    imageUrl: '/assets/aistudio/arm_スポーツ.jpg',
+    imageChroma: 'green_soft',
+  },
+  {
+    id: 'arm_banana',
+    slot: 'armSupporter',
+    name: 'バナナサポーター',
+    description: 'バナナ皮仕立ての補強プロテクター。しなやかな弾力でパワーを高める。',
+    rarity: 'RARE',
     powerBonus: 20,
     curveBonus: 0,
     speedBonus: 0,
-    accentColor: '#EF4444',
+    accentColor: '#EAB308',
+    imageUrl: '/assets/aistudio/arm_バナナ.jpg',
+    imageChroma: 'green_soft',
   },
   {
-    id: 'arm_carbon_brace',
+    id: 'arm_veggie',
     slot: 'armSupporter',
-    name: 'カーボンパワーブレイス',
-    description: '高反発カーボン骨格がスイングの威力を大幅に引き上げる。',
+    name: '野菜サポーター',
+    description: '瑞々しいズッキーニ型の変わり種サポーター。見た目以上の剛腕を生む。',
     rarity: 'RARE',
-    powerBonus: 55,
+    powerBonus: 25,
     curveBonus: 0,
     speedBonus: 0,
-    accentColor: '#F97316',
+    accentColor: '#16A34A',
+    imageUrl: '/assets/aistudio/arm_野菜.jpg',
+    imageChroma: 'blue_soft',
   },
   {
-    id: 'arm_titan_gauntlet',
+    id: 'arm_idol',
     slot: 'armSupporter',
-    name: 'タイタンパワースリーブ',
-    description: '衝撃推進力を極限まで高めるプロ仕様ヘビーアームギア。',
-    rarity: 'LEGEND',
-    powerBonus: 100,
+    name: 'アイドルサポーター',
+    description: 'フリルとリボンが彩るステージ仕様。熱い声援がパワフルな一投を支える。',
+    rarity: 'EPIC',
+    powerBonus: 31,
     curveBonus: 0,
     speedBonus: 0,
-    accentColor: '#F59E0B',
+    accentColor: '#EC4899',
+    imageUrl: '/assets/aistudio/arm_アイドル.jpg',
+    imageChroma: 'green_soft',
+  },
+  {
+    id: 'arm_bunny',
+    slot: 'armSupporter',
+    name: 'バニーサポーター',
+    description: 'カフス付き黒タイツ仕立ての上位ギア。腕の振りが鋭く加速する。',
+    rarity: 'EPIC',
+    powerBonus: 37,
+    curveBonus: 0,
+    speedBonus: 0,
+    accentColor: '#A855F7',
+    imageUrl: '/assets/aistudio/arm_バニー.jpg',
+    imageChroma: 'green_soft',
+  },
+  {
+    id: 'arm_steel',
+    slot: 'armSupporter',
+    name: '鋼鉄のサポーター',
+    description: '鎖帷子と鋼鉄プレートで武装した重装甲スリーブ。圧倒的な破壊力を発揮！',
+    rarity: 'LEGEND',
+    powerBonus: 43,
+    curveBonus: 0,
+    speedBonus: 0,
+    accentColor: '#94A3B8',
+    imageUrl: '/assets/aistudio/arm_鋼鉄.jpg',
+    imageChroma: 'green_soft',
+  },
+  {
+    id: 'arm_dino',
+    slot: 'armSupporter',
+    name: '恐竜サポーター',
+    description: '太古の竜鱗を鍛え上げた最強アームサポーター。パワーが一気に+50上昇する！',
+    rarity: 'LEGEND',
+    powerBonus: 50,
+    curveBonus: 0,
+    speedBonus: 0,
+    accentColor: '#65A30D',
+    imageUrl: '/assets/aistudio/arm_恐竜.jpg',
+    imageChroma: 'green_soft',
   },
 
   // Gloves (CURVE +5..+40; Banana CURVE +40 only, Steel also POWER +10, Dino also POWER +15)
@@ -223,7 +307,7 @@ export function getGearCatalogBySlot(slot: GearSlotType): GearItem[] {
 }
 
 export const DEFAULT_OWNED_GLOVE_IDS: string[] = GEAR_CATALOG.filter(
-  (g) => g.slot === 'glove'
+  (g) => g.slot === 'glove' || g.slot === 'armSupporter'
 ).map((g) => g.id);
 
 export function loadOwnedGearIds(): string[] {
@@ -333,6 +417,14 @@ export function computeCpuEquipStats(
   }
   const roundBoost = Math.min(10, Math.max(0, round - 1) * 2.5);
   const isBananaSpecial = rivalTeam.id === 'bananas_united' && ballId === 'banana';
+  if (rivalTeam.id === 'jurassic_dinosaurs') {
+    const dinoBoost = Math.min(6, Math.max(0, round - 1) * 1.5);
+    return {
+      power: Math.min(100, Math.round(94 + dinoBoost)),
+      curve: Math.min(100, Math.round(92 + dinoBoost)),
+      speed: Math.min(100, Math.round(94 + dinoBoost)),
+    };
+  }
   return {
     power: Math.round(Math.min(95, Math.max(12, rivalTeam.attackRating * 7.8 + roundBoost))),
     curve: isBananaSpecial
