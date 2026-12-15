@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Check, ChevronRight, Lock, Sparkles, User } from 'lucide-react';
-import { PLAYER_PINS, PLAYER_TEAM_CREST, RIVAL_TEAMS } from '../data/pins';
+import { PLAYER_PINS, PLAYER_TEAM_CHROMA, PLAYER_TEAM_CREST, RIVAL_TEAMS } from '../data/pins';
 import { isTeamSkinUnlocked } from '../data/tournament';
 import { soundFx } from '../audio/soundFx';
 import { getCrestChromaMode, preloadPinCutouts, useCutoutImage } from '../utils/chromaKey';
@@ -145,19 +145,21 @@ export const TournamentPlayerCreator: React.FC<TournamentPlayerCreatorProps> = (
       id: 'player_base',
       label: 'MY TEAM',
       crestImage: PLAYER_TEAM_CREST,
-      crestChroma: 'none',
+      crestChroma: PLAYER_TEAM_CHROMA,
       unlocked: true,
       pins: PLAYER_PINS,
     };
 
-    const rivalGroups: SkinGroup[] = RIVAL_TEAMS.map((team) => ({
-      id: team.id,
-      label: team.name,
-      crestImage: team.crestImage,
-      crestChroma: team.crestChroma,
-      unlocked: isTeamSkinUnlocked(team, unlockedTeamIds),
-      pins: team.pins,
-    }));
+    const rivalGroups: SkinGroup[] = RIVAL_TEAMS.filter((team) => team.id !== 'the_pin').map(
+      (team) => ({
+        id: team.id,
+        label: team.name,
+        crestImage: team.crestImage,
+        crestChroma: team.crestChroma,
+        unlocked: isTeamSkinUnlocked(team, unlockedTeamIds),
+        pins: team.pins,
+      })
+    );
 
     return [baseGroup, ...rivalGroups];
   }, [unlockedTeamIds]);

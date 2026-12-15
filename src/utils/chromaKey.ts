@@ -11,6 +11,7 @@ export type ChromaMode =
   | 'green_dino_team'
   | 'olive_soft'
   | 'navy_soft'
+  | 'green_clean_p1'
   | 'green_clean_p2'
   | 'green_clean_k2'
   | 'disc'
@@ -1554,7 +1555,9 @@ function processChromaCanvas(img: HTMLImageElement, mode: ChromaMode): CutoutAss
         let b = data[idx + 2];
         let alpha = 255;
 
-        if (
+        if (mode === 'green_clean_p1' && x < srcW * 0.24 && y < srcH * 0.26) {
+          alpha = 0;
+        } else if (
           (mode === 'green_clean_p2' || mode === 'blue_clean_p2') &&
           x > srcW * 0.77 &&
           y < srcH * 0.25
@@ -1572,7 +1575,12 @@ function processChromaCanvas(img: HTMLImageElement, mode: ChromaMode): CutoutAss
             // Despill blue fringe
             b = Math.min(b, maxRG + 10);
           }
-        } else if (mode === 'green' || mode === 'green_clean_p2' || mode === 'green_clean_k2') {
+        } else if (
+          mode === 'green' ||
+          mode === 'green_clean_p1' ||
+          mode === 'green_clean_p2' ||
+          mode === 'green_clean_k2'
+        ) {
           const maxRB = Math.max(r, b);
           const dom = g - maxRB;
           if (dom > 88 && g > 140 && r < 125 && b < 125) {
@@ -1741,6 +1749,7 @@ export function getCrestChromaMode(
     | 'green_soft'
     | 'green_soft_zoom2x'
     | 'green_dino_team'
+    | 'green_clean_p1'
     | 'green_clean_p2'
     | 'green_clean_k2'
     | 'none'
@@ -1754,6 +1763,7 @@ export function getCrestChromaMode(
     crestChroma === 'green_soft' ||
     crestChroma === 'green_soft_zoom2x' ||
     crestChroma === 'green_dino_team' ||
+    crestChroma === 'green_clean_p1' ||
     crestChroma === 'green_clean_p2' ||
     crestChroma === 'green_clean_k2'
   ) {

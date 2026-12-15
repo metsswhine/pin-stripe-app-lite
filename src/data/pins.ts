@@ -22,9 +22,10 @@ export const BALL_RADIUS = 7.4;
 
 export const ARENA_HERO_IMAGE = '/src/assets/images/arena_hero_3d_1795590989942.jpg';
 export const WORLD_MAP_IMAGE = '/src/assets/images/world_map_tactical_1795590990682.jpg';
-export const PLAYER_TEAM_CREST = '/src/assets/images/crest_player_strikers_1796377737845.jpg';
-
-export const THE_PIN_TEAM_IMAGE = '/assets/aistudio/the_pin_3af0b45b.jpg';
+export const THE_PIN_TEAM_IMAGE =
+  '/assets/aistudio/Bowling_pins_showing_expressions_346346be_6920246d.jpg';
+export const PLAYER_TEAM_CREST = THE_PIN_TEAM_IMAGE;
+export const PLAYER_TEAM_CHROMA = 'green_clean_p1' as const;
 export const BANANA_TEAM_IMAGE = '/assets/aistudio/banana_c70a1283.jpg';
 export const CAN_TEAM_IMAGE = '/assets/aistudio/Kan_a1a6ce32.jpg';
 export const CONE_TEAM_IMAGE = '/assets/aistudio/_______099703ea.jpg';
@@ -1050,18 +1051,18 @@ export const PLAYER_PINS: PinProfile[] = [
   { id: 'p10', number: 10, name: 'Billy', role: 'Captain', stripeColor: '#0F172A', imageUrl: PIN_SPRITE_IMAGES[9], size: 'B', weight: 'A', stability: 'S' },
 ];
 
-// Rival Teams ordered: #1 THE PIN (特別) -> #2-#10 Lower (下位) -> #11-#19 Mid (中位) -> #20-#25 Upper (上位), #26-#30 Blank
+// Rival Teams ordered: #1 MY TEAM (特別) -> #2-#10 Lower (下位) -> #11-#19 Mid (中位) -> #20-#25 Upper (上位), #26-#30 Blank
 export const RIVAL_TEAMS: OpponentTeam[] = [
   {
     id: 'the_pin',
     slotNumber: 1,
     tier: '特別',
-    name: 'THE PIN',
+    name: 'MY TEAM',
     country: 'INTERNATIONAL',
     city: 'LAS VEGAS',
     styleTag: 'オールラウンド王者',
     crestImage: THE_PIN_TEAM_IMAGE,
-    crestChroma: 'green',
+    crestChroma: 'green_clean_p1',
     accentColor: '#EF4444',
     mapX: 21,
     mapY: 41,

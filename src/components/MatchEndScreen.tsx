@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Award, Coins, Flame, Gem, Home, PlayCircle, RotateCcw, SkipForward, Sparkles, Trophy, Tv } from 'lucide-react';
 import { soundFx } from '../audio/soundFx';
-import { PLAYER_TEAM_CREST } from '../data/pins';
+import { PLAYER_TEAM_CHROMA, PLAYER_TEAM_CREST } from '../data/pins';
 import { ArenaStage, MatchOutcomeDetail, MatchRewardResult, OpponentTeam, RoundScore, TeamSide } from '../types/game';
 import { getCrestChromaMode, useCutoutImage } from '../utils/chromaKey';
 import { Scoreboard } from './Scoreboard';
@@ -101,6 +101,8 @@ export const MatchEndScreen: React.FC<MatchEndScreenProps> = ({
   const isDraw = matchWinner === 'DRAW';
   const isTournamentGameOver = matchMode === 'TOURNAMENT' && !isWin;
 
+  const playerCutoutUrl = useCutoutImage(PLAYER_TEAM_CREST, PLAYER_TEAM_CHROMA);
+  const playerVisualSrc = playerCutoutUrl ?? PLAYER_TEAM_CREST;
   const opponentChromaMode = getCrestChromaMode(opponentTeam.crestChroma);
   const opponentCutoutUrl = useCutoutImage(
     opponentChromaMode ? opponentTeam.crestImage : undefined,
@@ -438,10 +440,10 @@ export const MatchEndScreen: React.FC<MatchEndScreenProps> = ({
               <div className="relative flex items-center justify-center gap-3 mb-2">
                 <div className="w-10 h-10 rounded-xl overflow-hidden border border-sky-300/70 bg-slate-950 shadow-md">
                   <img
-                    src={PLAYER_TEAM_CREST}
+                    src={playerVisualSrc}
                     alt="MY TEAM"
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-contain p-0.5"
                   />
                 </div>
                 <span className="font-display font-black italic text-xs tracking-widest text-white/70">

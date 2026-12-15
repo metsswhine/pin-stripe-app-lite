@@ -262,6 +262,7 @@ export interface OpponentTeam {
     | 'green_soft'
     | 'green_soft_zoom2x'
     | 'green_dino_team'
+    | 'green_clean_p1'
     | 'green_clean_p2'
     | 'green_clean_k2'
     | 'none';

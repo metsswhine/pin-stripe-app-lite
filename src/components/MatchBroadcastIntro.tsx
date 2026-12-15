@@ -6,6 +6,7 @@ import {
   DECK_Y_MIN,
   FORMATION_PIN_IMAGE,
   PIN_SPRITE_IMAGES,
+  PLAYER_TEAM_CHROMA,
   PLAYER_TEAM_CREST,
   getBallById,
   getPinRadius,
@@ -134,6 +135,8 @@ export const MatchBroadcastIntro: React.FC<MatchBroadcastIntroProps> = ({
   );
 
   const formationPinUrl = useCutoutImage(FORMATION_PIN_IMAGE, 'disc');
+  const playerCutoutUrl = useCutoutImage(PLAYER_TEAM_CREST, PLAYER_TEAM_CHROMA);
+  const playerVisualSrc = playerCutoutUrl ?? PLAYER_TEAM_CREST;
   const opponentChromaMode = getCrestChromaMode(opponentTeam.crestChroma);
   const opponentCutoutUrl = useCutoutImage(
     opponentChromaMode ? opponentTeam.crestImage : undefined,
@@ -417,12 +420,12 @@ export const MatchBroadcastIntro: React.FC<MatchBroadcastIntroProps> = ({
           <div className="relative flex-1 flex flex-col justify-center gap-3 my-2">
             {/* Home / Player Team Banner */}
             <div className="animate-broadcast-left relative rounded-2xl overflow-hidden border border-sky-400/40 bg-gradient-to-r from-blue-950/95 via-blue-900/80 to-slate-900/90 shadow-[0_14px_34px_rgba(37,99,235,0.35)] p-3.5 flex items-center gap-3.5">
-              <div className="relative w-24 h-24 rounded-2xl overflow-hidden border-2 border-sky-300/60 bg-slate-950 shadow-lg shrink-0">
+              <div className="relative w-24 h-24 rounded-2xl overflow-hidden border-2 border-sky-300/60 bg-slate-950 shadow-lg shrink-0 flex items-center justify-center">
                 <img
-                  src={PLAYER_TEAM_CREST}
+                  src={playerVisualSrc}
                   alt="MY TEAM"
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain p-1"
                 />
               </div>
               <div className="min-w-0 flex-1">
@@ -493,11 +496,11 @@ export const MatchBroadcastIntro: React.FC<MatchBroadcastIntroProps> = ({
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <img
-                src={isPlayerStage ? PLAYER_TEAM_CREST : opponentVisualSrc}
+                src={isPlayerStage ? playerVisualSrc : opponentVisualSrc}
                 alt=""
                 referrerPolicy="no-referrer"
                 className={`w-9 h-9 rounded-lg border border-white/25 bg-slate-950 shrink-0 ${
-                  !isPlayerStage && opponentChromaMode
+                  isPlayerStage || opponentChromaMode
                     ? 'object-contain p-0.5'
                     : 'object-cover'
                 }`}

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AlertTriangle, ArrowLeft, ChevronRight, Trash2, Trophy, Users } from 'lucide-react';
-import { PLAYER_PINS, PLAYER_TEAM_CREST, RIVAL_TEAMS } from '../data/pins';
+import { PLAYER_PINS, PLAYER_TEAM_CHROMA, PLAYER_TEAM_CREST, RIVAL_TEAMS } from '../data/pins';
 import { deleteSavedCustomPlayer, loadSavedCustomPlayers } from '../data/tournament';
 import { soundFx } from '../audio/soundFx';
 import { getCrestChromaMode, useCutoutImage } from '../utils/chromaKey';
@@ -52,10 +52,13 @@ export const RosterDirectoryScreen: React.FC<RosterDirectoryScreenProps> = ({
     loadSavedCustomPlayers()
   );
   const [pendingDeleteEntry, setPendingDeleteEntry] = useState<SavedCustomPlayer | null>(null);
+  const myTeamCutout = useCutoutImage(PLAYER_TEAM_CREST, PLAYER_TEAM_CHROMA);
+  const myTeamSrc = myTeamCutout ?? PLAYER_TEAM_CREST;
+  const rivalTeams = RIVAL_TEAMS.filter((t) => t.id !== 'the_pin');
 
   const activeTeam =
     selectedTeamId && selectedTeamId !== 'player' && selectedTeamId !== 'saved'
-      ? RIVAL_TEAMS.find((t) => t.id === selectedTeamId) ?? null
+      ? rivalTeams.find((t) => t.id === selectedTeamId) ?? null
       : null;
 
   const pins =
@@ -118,12 +121,12 @@ export const RosterDirectoryScreen: React.FC<RosterDirectoryScreenProps> = ({
               }}
               className="w-full p-2.5 rounded-2xl bg-slate-900/95 hover:bg-slate-800/95 border border-sky-500/45 flex items-center gap-3 text-left transition-colors cursor-pointer shadow-md"
             >
-              <div className="w-12 h-12 rounded-xl overflow-hidden border border-sky-400/50 bg-slate-950 shrink-0">
+              <div className="w-12 h-12 rounded-xl overflow-hidden border border-sky-400/50 bg-slate-900 flex items-center justify-center shrink-0">
                 <img
-                  src={PLAYER_TEAM_CREST}
+                  src={myTeamSrc}
                   alt="MY TEAM"
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
+                  className="h-full w-auto max-w-none object-contain"
                 />
               </div>
               <div className="flex-1 min-w-0">
@@ -174,12 +177,12 @@ export const RosterDirectoryScreen: React.FC<RosterDirectoryScreenProps> = ({
               <Users className="w-3.5 h-3.5 text-slate-400" />
               <span>ライバルチーム一覧</span>
             </span>
-            <span className="text-sky-400 tabular-nums">{RIVAL_TEAMS.length}チーム</span>
+            <span className="text-sky-400 tabular-nums">{rivalTeams.length}チーム</span>
           </div>
 
           {/* Rival Teams List */}
           <div className="space-y-2 pb-2">
-            {RIVAL_TEAMS.map((team) => (
+            {rivalTeams.map((team) => (
               <button
                 key={team.id}
                 type="button"
