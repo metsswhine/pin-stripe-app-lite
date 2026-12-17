@@ -202,10 +202,10 @@ export const TournamentRewardScreen: React.FC<TournamentRewardScreenProps> = ({
             <Trophy className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
             <div className="text-xs leading-snug">
               <div className="font-black text-amber-300">
-                Semi-Final 突破！マイプレイヤー永久保存ロック解除
+                Semi-Final 突破！選手保存条件を達成
               </div>
               <p className="text-slate-200 mt-0.5">
-                育成した「{tournament.playerName}」は選手名鑑＆MY TEAMに永久保存されます。この先の強化分も反映されます！
+                「{tournament.playerName}」は決勝終了後に保存できるようになります。Finalでのさらなる強化もそのまま反映されます！
               </p>
             </div>
           </div>
@@ -219,7 +219,7 @@ export const TournamentRewardScreen: React.FC<TournamentRewardScreenProps> = ({
                 WORLD PIN STRIKE CUP 優勝おめでとう！
               </div>
               <p className="text-slate-200 mt-0.5">
-                優勝報酬「ゴールド宝箱 ×1（広告なし）」を付与しました！最後の強化＆スカウトを確定して優勝画面（宝箱開封）へ進もう！
+                優勝報酬「宝箱のカギ ×1（ゴールド宝箱・広告なし）」を付与しました！最後の強化＆スカウトを確定して優勝画面（宝箱開封）へ進もう！
               </p>
             </div>
           </div>

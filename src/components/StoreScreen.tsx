@@ -4,9 +4,9 @@ import {
   Check,
   History,
   Info,
+  KeyRound,
   Plus,
   Sparkles,
-  Trophy,
   Tv,
   X,
 } from 'lucide-react';
@@ -15,30 +15,45 @@ import {
   CHEST_DROP_TABLES,
   MAX_HEARTS,
   RARITY_META,
-  RUBY_HEART_REFILL_COST,
   STORE_CHESTS,
-  WEEKLY_DAILY_REWARDS,
-  canClaimDailyReward,
+  STORE_DAILY_OFFER_RUBY_PRICE,
+  STORE_FREE_DAILY_RUBIES,
+  STORE_TICKET_COIN_PRICE,
   formatCountdownMMSS,
+  getRubyHeartRefillCost,
+  isEquipmentOwned,
 } from '../data/progression';
 import {
   ChestTypeId,
-  DailyRewardDef,
+  DailyStoreState,
   EconomyState,
   EquipmentInventoryState,
+  UnifiedEquipmentEntry,
 } from '../types/game';
-import { CATEGORY_LABELS, ChestArtwork, UpgradeTicketIcon } from './GearVisuals';
+import {
+  CATEGORY_LABELS,
+  ChestArtwork,
+  EquipmentEntryVisual,
+  UpgradeTicketIcon,
+} from './GearVisuals';
 
 interface StoreScreenProps {
   economy: EconomyState;
   inventory: EquipmentInventoryState;
+  dailyStore: DailyStoreState;
+  dailyOffers: UnifiedEquipmentEntry[];
   nextHeartSec: number;
-  onClaimDaily: () => DailyRewardDef | null;
+  onClaimStoreFreeRubies: () => boolean;
+  onBuyUpgradeTicket: () => boolean;
+  onBuyDailyOffer: (entry: UnifiedEquipmentEntry) => {
+    isDuplicate: boolean;
+    ticketsAwarded: number;
+  } | null;
   onRefillHeartsByRuby: () => boolean;
   onOpenHeartRecovery: () => void;
-  onBuyChest: (chestId: 'normal' | 'silver') => void;
-  onWatchAdForGoldChest: () => void;
-  onOpenPendingTournamentGoldChest: () => void;
+  onBuySilverChest: () => void;
+  onWatchAdForChest: (chestId: 'silver' | 'gold') => void;
+  onOpenGoldChestWithKey: () => void;
   onBack: () => void;
 }
 
@@ -180,60 +195,6 @@ const HeaderBowlingCornerArt: React.FC = () => (
   </svg>
 );
 
-const DailyGiftBoxArtwork: React.FC = () => (
-  <svg viewBox="0 0 64 64" className="w-12 h-12 shrink-0 drop-shadow-[0_6px_12px_rgba(245,158,11,0.5)]" aria-hidden="true">
-    <defs>
-      <linearGradient id="giftBoxBody" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#FBBF24" />
-        <stop offset="100%" stopColor="#B45309" />
-      </linearGradient>
-      <linearGradient id="giftBoxLid" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stopColor="#FDE047" />
-        <stop offset="100%" stopColor="#D97706" />
-      </linearGradient>
-    </defs>
-    <rect x="11" y="26" width="42" height="30" rx="5" fill="url(#giftBoxBody)" stroke="#FEF08A" strokeWidth="1.8" />
-    <rect x="8" y="18" width="48" height="11" rx="3.5" fill="url(#giftBoxLid)" stroke="#FEF9C3" strokeWidth="1.8" />
-    <rect x="28" y="18" width="8" height="38" fill="#E11D48" stroke="#FDA4AF" strokeWidth="1" />
-    <rect x="11" y="37" width="42" height="7" fill="#E11D48" stroke="#FDA4AF" strokeWidth="1" />
-    <path d="M32 18 C24 8, 15 11, 20 18 Z" fill="#F43F5E" stroke="#FBCFE8" strokeWidth="1.2" />
-    <path d="M32 18 C40 8, 49 11, 44 18 Z" fill="#F43F5E" stroke="#FBCFE8" strokeWidth="1.2" />
-    <circle cx="32" cy="18" r="4" fill="#FB7185" stroke="#FFF1F2" strokeWidth="1.2" />
-  </svg>
-);
-
-const Day7GrandChestArtwork: React.FC = () => (
-  <svg viewBox="0 0 96 76" className="w-20 h-16 shrink-0 drop-shadow-[0_6px_16px_rgba(244,63,94,0.55)]" aria-hidden="true">
-    <defs>
-      <linearGradient id="d7OpenLid" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#FB7185" />
-        <stop offset="55%" stopColor="#E11D48" />
-        <stop offset="100%" stopColor="#881337" />
-      </linearGradient>
-      <linearGradient id="d7OpenBody" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stopColor="#BE123C" />
-        <stop offset="100%" stopColor="#4C0519" />
-      </linearGradient>
-    </defs>
-    <ellipse cx="48" cy="64" rx="34" ry="7" fill="#F59E0B" opacity="0.32" />
-    <path d="M16 28 C16 14, 28 10, 48 10 C68 10, 80 14, 80 28 Z" fill="url(#d7OpenLid)" stroke="#FDE047" strokeWidth="2.2" />
-    <circle cx="32" cy="30" r="6" fill="#FBBF24" stroke="#FEF08A" strokeWidth="1.2" />
-    <circle cx="44" cy="27" r="6.5" fill="#FDE047" stroke="#FEF9C3" strokeWidth="1.2" />
-    <circle cx="56" cy="28" r="6" fill="#F59E0B" stroke="#FEF08A" strokeWidth="1.2" />
-    <circle cx="65" cy="31" r="5.5" fill="#FBBF24" stroke="#FEF08A" strokeWidth="1.2" />
-    <polygon points="36,24 42,24 45,28 39,34 33,28" fill="#38BDF8" stroke="#E0F2FE" strokeWidth="1" />
-    <polygon points="52,22 58,22 61,26 55,32 49,26" fill="#EC4899" stroke="#FBCFE8" strokeWidth="1" />
-    <rect x="14" y="34" width="68" height="30" rx="6" fill="url(#d7OpenBody)" stroke="#FBBF24" strokeWidth="2.2" />
-    <rect x="24" y="34" width="6" height="30" fill="#FBBF24" />
-    <rect x="66" y="34" width="6" height="30" fill="#FBBF24" />
-    <rect x="41" y="36" width="14" height="14" rx="3.5" fill="#FDE047" stroke="#92400E" strokeWidth="1.4" />
-    <polygon points="48,38 52,43 48,48 44,43" fill="#EC4899" />
-    <polygon points="78,56 85,56 88,61 81.5,68 75,61" fill="#F43F5E" stroke="#FBCFE8" strokeWidth="1.1" />
-    <path d="M12 20 L14 15 L16 20 L21 22 L16 24 L14 29 L12 24 L7 22 Z" fill="#FEF08A" />
-    <path d="M84 18 L85.5 14 L87 18 L91 19.5 L87 21 L85.5 25 L84 21 L80 19.5 Z" fill="#F9A8D4" />
-  </svg>
-);
-
 const HeartPedestalArtwork: React.FC<{ empty?: boolean }> = ({ empty = false }) => (
   <svg viewBox="0 0 84 84" className="w-16 h-16 shrink-0 drop-shadow-[0_0_16px_rgba(236,72,153,0.65)]" aria-hidden="true">
     <defs>
@@ -275,45 +236,6 @@ const VaultHeaderChestArtwork: React.FC = () => (
   </svg>
 );
 
-const DAY_CARD_THEMES = [
-  {
-    border: 'border-emerald-400/75',
-    bg: 'from-emerald-900/55 via-[#091820] to-[#060B16]',
-    dayText: 'text-emerald-300',
-    glow: 'shadow-[0_0_16px_rgba(16,185,129,0.28)]',
-  },
-  {
-    border: 'border-amber-400/75',
-    bg: 'from-amber-900/50 via-[#17120A] to-[#060B16]',
-    dayText: 'text-amber-300',
-    glow: 'shadow-[0_0_16px_rgba(245,158,11,0.24)]',
-  },
-  {
-    border: 'border-blue-400/75',
-    bg: 'from-blue-900/55 via-[#0A132C] to-[#060B16]',
-    dayText: 'text-sky-300',
-    glow: 'shadow-[0_0_16px_rgba(56,189,248,0.24)]',
-  },
-  {
-    border: 'border-purple-400/75',
-    bg: 'from-purple-900/55 via-[#150E2A] to-[#060B16]',
-    dayText: 'text-purple-300',
-    glow: 'shadow-[0_0_16px_rgba(168,85,247,0.24)]',
-  },
-  {
-    border: 'border-fuchsia-400/75',
-    bg: 'from-fuchsia-900/50 via-[#1F0B26] to-[#060B16]',
-    dayText: 'text-pink-300',
-    glow: 'shadow-[0_0_16px_rgba(236,72,153,0.25)]',
-  },
-  {
-    border: 'border-cyan-400/75',
-    bg: 'from-cyan-900/50 via-[#08192A] to-[#060B16]',
-    dayText: 'text-cyan-300',
-    glow: 'shadow-[0_0_16px_rgba(34,211,238,0.24)]',
-  },
-];
-
 function formatDropSummary(chestId: ChestTypeId): string {
   const t = CHEST_DROP_TABLES[chestId];
   const parts: string[] = [];
@@ -327,25 +249,29 @@ function formatDropSummary(chestId: ChestTypeId): string {
 export const StoreScreen: React.FC<StoreScreenProps> = ({
   economy,
   inventory,
+  dailyStore,
+  dailyOffers,
   nextHeartSec,
-  onClaimDaily,
+  onClaimStoreFreeRubies,
+  onBuyUpgradeTicket,
+  onBuyDailyOffer,
   onRefillHeartsByRuby,
   onOpenHeartRecovery,
-  onBuyChest,
-  onWatchAdForGoldChest,
-  onOpenPendingTournamentGoldChest,
+  onBuySilverChest,
+  onWatchAdForChest,
+  onOpenGoldChestWithKey,
   onBack,
 }) => {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [infoModalTab, setInfoModalTab] = useState<'rates' | 'history' | null>(null);
 
-  const dailyClaimable = canClaimDailyReward(economy);
   const isHeartsFull = economy.hearts >= MAX_HEARTS;
-  const hasEnoughRubiesForHeart = economy.rubies >= RUBY_HEART_REFILL_COST;
-  const canRubyRefill = !isHeartsFull && hasEnoughRubiesForHeart;
-
-  const daysOneToSix = WEEKLY_DAILY_REWARDS.slice(0, 6);
-  const daySeven = WEEKLY_DAILY_REWARDS[6];
+  const rubyHeartCost = getRubyHeartRefillCost(economy.hearts);
+  const hasEnoughRubiesForHeart = economy.rubies >= rubyHeartCost;
+  const canRubyRefill = !isHeartsFull && rubyHeartCost > 0 && hasEnoughRubiesForHeart;
+  const canBuyTicket = economy.coins >= STORE_TICKET_COIN_PRICE;
+  const canAffordSilverRuby = economy.rubies >= 50;
+  const goldKeysCount = inventory.pendingTournamentGoldChests;
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -407,7 +333,7 @@ export const StoreScreen: React.FC<StoreScreenProps> = ({
               />
             </svg>
             <div className="font-display font-black italic text-[11px] tracking-[0.12em] text-amber-300 uppercase leading-none drop-shadow-[0_0_8px_rgba(251,191,36,0.45)]">
-              SHOP &amp; DAILY BONUS
+              NEON ARCADE SHOP
             </div>
             <div className="flex items-center justify-center gap-1.5 mt-0.5">
               <span className="text-amber-300 text-xs" aria-hidden="true">★</span>
@@ -483,7 +409,183 @@ export const StoreScreen: React.FC<StoreScreenProps> = ({
           </div>
         )}
 
-        {/* Section 1: Treasure Chest Lineup (Interactive Gacha Vault) */}
+        {/* Section 1: Daily 4-Slot Featured Shop */}
+        <section className="relative rounded-3xl bg-gradient-to-b from-[#171136]/95 via-[#0B1126]/95 to-[#050814]/95 border-2 border-fuchsia-400/75 p-2.5 space-y-2.5 shadow-[0_0_26px_rgba(232,121,249,0.22),0_5px_0_#581C87]">
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
+                <h2 className="text-sm sm:text-base font-black text-white leading-tight drop-shadow">
+                  本日のラインナップ
+                </h2>
+              </div>
+              <p className="text-[10px] font-bold text-fuchsia-200/80 leading-snug mt-0.5">
+                装備・ボールは日替わり更新 · 所持済みはチケット変換
+              </p>
+            </div>
+            <div className="px-2 py-1 rounded-xl bg-slate-950/90 border border-cyan-400/50 flex items-center gap-1 shrink-0">
+              <UpgradeTicketIcon className="w-4 h-4" />
+              <span className="font-display font-black text-xs text-cyan-200 tabular-nums">
+                {inventory.upgradeTickets}
+              </span>
+            </div>
+          </div>
+
+          {/* 4-Column Side-by-Side Offer Grid */}
+          <div className="grid grid-cols-4 gap-1.5">
+            {/* Slot 1: Free 15 Rubies */}
+            <div
+              className={`rounded-2xl p-1.5 border flex flex-col items-center justify-between gap-1.5 text-center min-h-[138px] ${
+                dailyStore.freeRubyClaimed
+                  ? 'bg-slate-950/80 border-slate-700/80 opacity-70'
+                  : 'bg-gradient-to-b from-pink-950/80 via-[#1D0B26] to-[#080B18] border-pink-400/85 shadow-[0_0_14px_rgba(236,72,153,0.3)]'
+              }`}
+            >
+              <span className="px-1.5 py-0.5 rounded bg-pink-500/25 border border-pink-300/50 font-display font-black text-[8.5px] text-pink-200 tracking-wider">
+                FREE
+              </span>
+
+              <div className="w-10 h-10 rounded-xl bg-slate-950/75 border border-pink-300/30 flex items-center justify-center shrink-0">
+                <RubyGemIcon className="w-7 h-7" />
+              </div>
+
+              <div className="text-[10.5px] font-black text-white leading-tight">
+                {STORE_FREE_DAILY_RUBIES}ルビー
+              </div>
+
+              <button
+                type="button"
+                disabled={dailyStore.freeRubyClaimed}
+                onClick={() => {
+                  const ok = onClaimStoreFreeRubies();
+                  if (!ok) return;
+                  soundFx.playCoinGain();
+                  showToast(`${STORE_FREE_DAILY_RUBIES}ルビーを無料で受け取りました！`);
+                }}
+                className={`w-full min-h-[32px] px-1 rounded-xl font-black text-[10.5px] flex items-center justify-center transition-all ${
+                  dailyStore.freeRubyClaimed
+                    ? 'bg-slate-800 text-slate-400 border border-slate-700 cursor-not-allowed'
+                    : 'bg-gradient-to-b from-emerald-300 to-teal-500 hover:from-emerald-200 hover:to-teal-400 text-slate-950 shadow-[0_2px_0_#065F46] cursor-pointer active:translate-y-[1px]'
+                }`}
+              >
+                {dailyStore.freeRubyClaimed ? '受取済' : '無料'}
+              </button>
+            </div>
+
+            {/* Slot 2: Upgrade Ticket (700 Coins) */}
+            <div className="rounded-2xl p-1.5 border bg-gradient-to-b from-cyan-950/75 via-[#0B1730] to-[#070B18] border-cyan-400/80 shadow-[0_0_14px_rgba(34,211,238,0.24)] flex flex-col items-center justify-between gap-1.5 text-center min-h-[138px]">
+              <span className="px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-300/45 font-display font-black text-[8.5px] text-cyan-200 tracking-wider">
+                TICKET
+              </span>
+
+              <div className="w-10 h-10 rounded-xl bg-slate-950/75 border border-cyan-300/30 flex items-center justify-center shrink-0">
+                <UpgradeTicketIcon className="w-7 h-7" />
+              </div>
+
+              <div className="text-[10px] font-black text-white leading-tight">
+                強化チケット
+              </div>
+
+              <button
+                type="button"
+                disabled={!canBuyTicket}
+                onClick={() => {
+                  const ok = onBuyUpgradeTicket();
+                  if (!ok) return;
+                  soundFx.playCoinGain();
+                  showToast('強化チケット ×1 を購入しました！');
+                }}
+                className={`w-full min-h-[32px] px-1 rounded-xl font-display font-black text-[10px] tabular-nums flex items-center justify-center gap-0.5 transition-all ${
+                  canBuyTicket
+                    ? 'bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 shadow-[0_2px_0_#92400E] cursor-pointer active:translate-y-[1px]'
+                    : 'bg-slate-900 text-slate-500 border border-slate-700 cursor-not-allowed'
+                }`}
+              >
+                <GoldCoinIcon className="w-3.5 h-3.5 shrink-0" />
+                <span>{STORE_TICKET_COIN_PRICE}</span>
+              </button>
+            </div>
+
+            {/* Slots 3 & 4: Two Daily Rotating Random Common/Rare Items (100 Rubies each) */}
+            {dailyOffers.map((entry) => {
+              const isPurchased = dailyStore.purchasedOfferKeys.includes(entry.key);
+              const isOwned = isEquipmentOwned(inventory, entry.category, entry.id);
+              const canAfford = !isPurchased && economy.rubies >= STORE_DAILY_OFFER_RUBY_PRICE;
+              const rarityMeta = RARITY_META[entry.rarity];
+
+              return (
+                <div
+                  key={entry.key}
+                  className={`rounded-2xl p-1.5 border flex flex-col items-center justify-between gap-1 text-center min-h-[138px] ${
+                    isPurchased
+                      ? 'bg-slate-950/80 border-slate-700/80 opacity-70'
+                      : entry.rarity === 'RARE'
+                      ? 'bg-gradient-to-b from-sky-950/85 via-[#0B1732] to-[#070B18] border-sky-400/80 shadow-[0_0_14px_rgba(56,189,248,0.24)]'
+                      : 'bg-gradient-to-b from-slate-800/75 via-[#0E1529] to-[#070B18] border-slate-400/70'
+                  }`}
+                >
+                  <div className="w-full flex items-center justify-center gap-0.5">
+                    <span
+                      className={`px-1 py-0.5 rounded font-display font-black text-[8px] leading-none border ${rarityMeta.bgClass} ${rarityMeta.borderClass} ${rarityMeta.textClass}`}
+                    >
+                      {rarityMeta.shortLabel}
+                    </span>
+                    {isOwned && !isPurchased && (
+                      <span className="px-1 py-0.5 rounded bg-cyan-950/90 border border-cyan-400/50 text-[7.5px] font-black text-cyan-200 leading-none">
+                        所持
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="w-10 h-10 rounded-xl bg-slate-950/80 border border-white/10 flex items-center justify-center shrink-0 overflow-hidden">
+                    <EquipmentEntryVisual entry={entry} size="sm" />
+                  </div>
+
+                  <div className="w-full px-0.5">
+                    <div className="text-[9.5px] font-black text-white leading-tight line-clamp-2">
+                      {entry.name}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={!canAfford}
+                    onClick={() => {
+                      const res = onBuyDailyOffer(entry);
+                      if (!res) return;
+                      soundFx.playEquip();
+                      if (res.isDuplicate) {
+                        showToast(
+                          `${entry.name}（所持済み）を強化チケット +${res.ticketsAwarded}枚に変換しました！`
+                        );
+                      } else {
+                        showToast(`${entry.name} を獲得しました！`);
+                      }
+                    }}
+                    className={`w-full min-h-[32px] px-1 rounded-xl font-display font-black text-[10px] tabular-nums flex items-center justify-center gap-0.5 transition-all ${
+                      isPurchased
+                        ? 'bg-slate-800 text-slate-400 border border-slate-700 cursor-not-allowed'
+                        : canAfford
+                        ? 'bg-gradient-to-b from-fuchsia-400 via-pink-500 to-rose-600 hover:from-fuchsia-300 hover:to-rose-500 text-white shadow-[0_2px_0_#831843] cursor-pointer active:translate-y-[1px]'
+                        : 'bg-slate-900 text-slate-500 border border-slate-700 cursor-not-allowed'
+                    }`}
+                  >
+                    {isPurchased ? (
+                      <span>購入済</span>
+                    ) : (
+                      <>
+                        <RubyGemIcon className="w-3.5 h-3.5 shrink-0" />
+                        <span>{STORE_DAILY_OFFER_RUBY_PRICE}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Section 2: Treasure Chest Lineup (Silver & Gold only) */}
         <section className="relative rounded-3xl bg-gradient-to-b from-[#0E1E44]/95 via-[#081026]/95 to-[#050814]/95 border-2 border-cyan-400/75 p-3 space-y-2.5 shadow-[0_0_26px_rgba(34,211,238,0.22),0_5px_0_#0C4A6E]">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
@@ -495,146 +597,133 @@ export const StoreScreen: React.FC<StoreScreenProps> = ({
                   宝箱ラインナップ
                 </h2>
                 <p className="text-[10px] font-bold text-cyan-100/85 leading-snug mt-0.5">
-                  全4カテゴリー排出 · 重複装備は強化チケットに変換！
+                  重複装備は強化チケットに変換 · 優勝で宝箱のカギGET！
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              <div className="px-2 py-1 rounded-xl bg-slate-950/90 border border-cyan-400/50 flex items-center gap-1">
-                <UpgradeTicketIcon className="w-4 h-4" />
-                <span className="font-display font-black text-xs text-cyan-200 tabular-nums">
-                  {inventory.upgradeTickets}
+              <div className="px-2 py-1 rounded-xl bg-slate-950/90 border border-amber-400/60 flex items-center gap-1">
+                <KeyRound className="w-3.5 h-3.5 text-amber-300" />
+                <span className="font-display font-black text-xs text-amber-200 tabular-nums">
+                  {goldKeysCount}
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Pending Tournament Win Gold Chest Banner (Ad-Free) */}
-          {inventory.pendingTournamentGoldChests > 0 && (
-            <div className="rounded-2xl bg-gradient-to-r from-amber-500/25 via-yellow-500/15 to-amber-900/35 border-2 border-amber-300/85 p-2.5 flex items-center justify-between gap-2 shadow-[0_0_18px_rgba(251,191,36,0.35)]">
-              <div className="flex items-center gap-2 min-w-0">
-                <Trophy className="w-5 h-5 text-amber-300 shrink-0" />
-                <div className="min-w-0">
-                  <div className="text-xs font-black text-amber-200">
-                    トーナメント優勝報酬：ゴールド宝箱 ×{inventory.pendingTournamentGoldChests}
-                  </div>
-                  <div className="text-[10px] font-bold text-amber-100/85">
-                    広告視聴なしでそのまま開封できます！
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  soundFx.playSnap();
-                  onOpenPendingTournamentGoldChest();
-                }}
-                className="min-h-[38px] px-3 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-xs shadow-[0_3px_0_#92400E] shrink-0 cursor-pointer whitespace-nowrap"
-              >
-                開封する
-              </button>
-            </div>
-          )}
-
           <div className="space-y-2.5">
             {STORE_CHESTS.map((chest) => {
-              const isNormal = chest.id === 'normal';
               const isSilver = chest.id === 'silver';
-              const isGold = chest.id === 'gold';
 
-              const canAfford =
-                chest.currency === 'COIN'
-                  ? economy.coins >= (chest.priceAmount ?? 0)
-                  : chest.currency === 'RUBY'
-                  ? economy.rubies >= (chest.priceAmount ?? 0)
-                  : true;
-
-              const chestStyle = isNormal
-                ? {
-                    cardBg: 'from-sky-950/85 via-[#08142C] to-[#060916]',
-                    border: 'border-cyan-400/70',
-                    subtitleColor: 'text-cyan-300',
-                    btnClass: canAfford
-                      ? 'bg-gradient-to-b from-sky-400 to-blue-600 hover:from-sky-300 hover:to-blue-500 text-white shadow-[0_3px_0_#1E3A8A]'
-                      : 'bg-slate-900 text-slate-500 border border-slate-700 cursor-not-allowed',
-                  }
-                : isSilver
+              const chestStyle = isSilver
                 ? {
                     cardBg: 'from-slate-800/80 via-[#17122B] to-[#080713]',
                     border: 'border-slate-300/75',
                     subtitleColor: 'text-purple-300',
-                    btnClass: canAfford
-                      ? 'bg-gradient-to-b from-fuchsia-400 via-pink-500 to-rose-600 hover:from-fuchsia-300 hover:to-rose-500 text-white shadow-[0_3px_0_#831843]'
-                      : 'bg-slate-900 text-slate-500 border border-slate-700 cursor-not-allowed',
                   }
                 : {
                     cardBg: 'from-amber-600/30 via-[#281607] to-[#0D0906]',
                     border: 'border-2 border-amber-300 shadow-[0_0_22px_rgba(251,191,36,0.34)]',
                     subtitleColor: 'text-amber-300',
-                    btnClass:
-                      'bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 hover:from-amber-200 hover:to-amber-500 text-slate-950 shadow-[0_3px_0_#92400E]',
                   };
 
               return (
                 <div
                   key={chest.id}
-                  className={`rounded-2xl bg-gradient-to-r ${chestStyle.cardBg} border ${chestStyle.border} px-2.5 py-2.5 space-y-2`}
+                  className={`rounded-2xl bg-gradient-to-r ${chestStyle.cardBg} border ${chestStyle.border} px-3 py-2.5 space-y-2.5`}
                 >
-                  <div className="flex items-center justify-between gap-2.5">
-                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                      <ChestArtwork chestId={chest.id} className="w-16 h-14" />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className={`font-display font-black text-[10px] tracking-wider uppercase ${chestStyle.subtitleColor}`}
-                          >
-                            {chest.subtitle}
+                  <div className="flex items-center gap-2.5">
+                    <ChestArtwork chestId={chest.id} className="w-16 h-14" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span
+                          className={`font-display font-black text-[10px] tracking-wider uppercase ${chestStyle.subtitleColor}`}
+                        >
+                          {chest.subtitle}
+                        </span>
+                        {!isSilver && (
+                          <span className="font-display font-black text-[9.5px] text-amber-200">
+                            ★ EPIC以上確定
                           </span>
-                          {isGold && (
-                            <span className="font-display font-black text-[9.5px] text-amber-200">
-                              ★ 最高レア率
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-sm font-black text-white leading-tight">
-                          {chest.name}
-                        </div>
-                        <p className="text-[10px] text-slate-300 leading-snug mt-0.5">
-                          {chest.description}
-                        </p>
+                        )}
                       </div>
+                      <div className="text-sm font-black text-white leading-tight">
+                        {chest.name}
+                      </div>
+                      <p className="text-[10px] text-slate-300 leading-snug mt-0.5">
+                        {chest.description}
+                      </p>
                     </div>
-
-                    <button
-                      type="button"
-                      disabled={!canAfford}
-                      onClick={() => {
-                        soundFx.playSnap();
-                        if (isNormal) onBuyChest('normal');
-                        else if (isSilver) onBuyChest('silver');
-                        else onWatchAdForGoldChest();
-                      }}
-                      className={`min-h-[44px] min-w-[96px] px-3 rounded-xl font-black text-xs flex flex-col items-center justify-center shrink-0 transition-all cursor-pointer ${chestStyle.btnClass}`}
-                    >
-                      {chest.currency === 'AD' ? (
-                        <>
-                          <span className="flex items-center gap-1">
-                            <Tv className="w-3.5 h-3.5 shrink-0" />
-                            <span>広告で開封</span>
-                          </span>
-                          <span className="font-display text-[9.5px] opacity-85">FREE AD</span>
-                        </>
-                      ) : (
-                        <>
-                          <span>開封する</span>
-                          <span className="font-display text-[10px] tabular-nums opacity-90">
-                            {chest.priceLabel}
-                          </span>
-                        </>
-                      )}
-                    </button>
                   </div>
+
+                  {/* Dual Action Buttons per Chest */}
+                  {isSilver ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundFx.playSnap();
+                          onWatchAdForChest('silver');
+                        }}
+                        className="min-h-[42px] px-2.5 rounded-xl bg-gradient-to-b from-purple-300 via-fuchsia-400 to-purple-600 hover:from-purple-200 hover:to-purple-500 text-slate-950 font-black text-xs shadow-[0_3px_0_#581C87] flex items-center justify-center gap-1.5 cursor-pointer active:translate-y-[1px] transition-all"
+                      >
+                        <Tv className="w-3.5 h-3.5 shrink-0" />
+                        <span>広告閲覧</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={!canAffordSilverRuby}
+                        onClick={() => {
+                          soundFx.playSnap();
+                          onBuySilverChest();
+                        }}
+                        className={`min-h-[42px] px-2.5 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 transition-all ${
+                          canAffordSilverRuby
+                            ? 'bg-gradient-to-b from-fuchsia-400 via-pink-500 to-rose-600 hover:from-fuchsia-300 hover:to-rose-500 text-white shadow-[0_3px_0_#831843] cursor-pointer active:translate-y-[1px]'
+                            : 'bg-slate-900 text-slate-500 border border-slate-700 cursor-not-allowed'
+                        }`}
+                      >
+                        <RubyGemIcon className="w-4 h-4 shrink-0" />
+                        <span className="font-display tabular-nums">50ルビー</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundFx.playSnap();
+                          onWatchAdForChest('gold');
+                        }}
+                        className="min-h-[42px] px-2.5 rounded-xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 hover:from-amber-200 hover:to-amber-500 text-slate-950 font-black text-xs shadow-[0_3px_0_#92400E] flex items-center justify-center gap-1.5 cursor-pointer active:translate-y-[1px] transition-all"
+                      >
+                        <Tv className="w-3.5 h-3.5 shrink-0" />
+                        <span>広告閲覧</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={goldKeysCount <= 0}
+                        onClick={() => {
+                          soundFx.playSnap();
+                          onOpenGoldChestWithKey();
+                        }}
+                        className={`min-h-[42px] px-2.5 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 transition-all ${
+                          goldKeysCount > 0
+                            ? 'bg-gradient-to-b from-yellow-200 via-amber-300 to-amber-500 hover:from-yellow-100 hover:to-amber-400 text-slate-950 border border-amber-100 shadow-[0_3px_0_#92400E,0_0_14px_rgba(251,191,36,0.45)] cursor-pointer active:translate-y-[1px]'
+                            : 'bg-slate-900 text-slate-500 border border-slate-700 cursor-not-allowed'
+                        }`}
+                      >
+                        <KeyRound className="w-4 h-4 shrink-0" />
+                        <span>宝箱のカギ</span>
+                        <span className="font-display text-[11px] tabular-nums opacity-85">
+                          ({goldKeysCount})
+                        </span>
+                      </button>
+                    </div>
+                  )}
 
                   <div className="pt-1 border-t border-white/10 font-display text-[9.5px] font-bold text-slate-300 tabular-nums truncate">
                     排出率：{formatDropSummary(chest.id)}
@@ -668,135 +757,6 @@ export const StoreScreen: React.FC<StoreScreenProps> = ({
               <History className="w-3.5 h-3.5 text-amber-400" />
               <span>獲得履歴（{inventory.chestHistory.length}）</span>
             </button>
-          </div>
-        </section>
-
-        {/* Section 2: Weekly Daily Rewards */}
-        <section className="relative rounded-3xl bg-gradient-to-b from-[#1A1308]/95 via-[#0B1124]/95 to-[#060916]/95 border-2 border-amber-400/80 shadow-[0_0_26px_rgba(245,158,11,0.28),0_5px_0_#78350F] overflow-visible">
-          <div className="rounded-t-[22px] bg-gradient-to-r from-amber-500/85 via-amber-600/70 to-amber-900/40 border-b border-amber-300/40 px-3 py-2 flex items-center gap-2">
-            <div className="-mt-4 -mb-2 shrink-0">
-              <DailyGiftBoxArtwork />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-sm sm:text-base font-black text-white leading-tight drop-shadow">
-                デイリー報酬（週間リセット）
-              </h2>
-              <p className="text-[10px] sm:text-[11px] font-bold text-amber-100/90 leading-snug mt-0.5">
-                7日目に近づくほど豪華に！1週間ごとにDay1へリセット
-              </p>
-            </div>
-          </div>
-
-          <div className="p-2.5 space-y-2.5">
-            <div className="grid grid-cols-4 gap-1.5">
-              {daysOneToSix.map((item, idx) => {
-                const isClaimedThisWeek = idx < economy.dailyStep;
-                const isCurrent = idx === economy.dailyStep;
-                const theme = DAY_CARD_THEMES[idx] ?? DAY_CARD_THEMES[0];
-
-                return (
-                  <div
-                    key={item.day}
-                    className={`relative rounded-xl p-1.5 min-h-[88px] border flex flex-col items-center justify-between text-center transition-all ${
-                      isClaimedThisWeek
-                        ? 'bg-gradient-to-b from-emerald-900/70 to-[#061216] border-emerald-400/85 shadow-[0_0_14px_rgba(16,185,129,0.35)]'
-                        : isCurrent && dailyClaimable
-                        ? 'bg-gradient-to-b from-amber-500/35 via-amber-900/45 to-[#090F1E] border-2 border-amber-300 shadow-[0_0_16px_rgba(251,191,36,0.5)]'
-                        : isCurrent
-                        ? `bg-gradient-to-b ${theme.bg} border-sky-300/85 shadow-[0_0_14px_rgba(56,189,248,0.3)]`
-                        : `bg-gradient-to-b ${theme.bg} ${theme.border} ${theme.glow}`
-                    }`}
-                  >
-                    <div className="w-full flex items-center justify-between px-0.5">
-                      <span
-                        className={`font-display font-black italic text-[11px] ${
-                          isClaimedThisWeek
-                            ? 'text-emerald-300'
-                            : isCurrent && dailyClaimable
-                            ? 'text-amber-200'
-                            : theme.dayText
-                        }`}
-                      >
-                        DAY{item.day}
-                      </span>
-
-                      {isClaimedThisWeek && (
-                        <span className="w-4 h-4 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shadow-[0_0_8px_rgba(16,185,129,0.9)]">
-                          <Check className="w-2.5 h-2.5 stroke-[3.5]" />
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="my-0.5 flex items-center justify-center">
-                      {item.coins > 0 && <GoldCoinIcon className="w-7 h-7" />}
-                      {item.rubies > 0 && <RubyGemIcon className="w-7 h-7" />}
-                    </div>
-
-                    <div className="font-display font-black text-[10px] text-white leading-tight tabular-nums whitespace-nowrap">
-                      {item.label}
-                    </div>
-                  </div>
-                );
-              })}
-
-              {daySeven && (() => {
-                const isDay7Claimed = 6 < economy.dailyStep;
-                const isDay7Current = economy.dailyStep === 6;
-
-                return (
-                  <div
-                    className={`col-span-2 relative rounded-xl px-2.5 py-2 min-h-[88px] border-2 flex items-center justify-between gap-1 overflow-hidden ${
-                      isDay7Claimed
-                        ? 'bg-gradient-to-r from-emerald-950/80 to-slate-950 border-emerald-400/85 shadow-[0_0_18px_rgba(16,185,129,0.35)]'
-                        : isDay7Current && dailyClaimable
-                        ? 'bg-gradient-to-r from-amber-500/35 via-rose-900/60 to-amber-700/35 border-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.5)]'
-                        : 'bg-gradient-to-r from-[#381A08] via-[#4C1030] to-[#1D0C29] border-amber-300/85 shadow-[0_0_18px_rgba(245,158,11,0.3)]'
-                    }`}
-                  >
-                    <div className="relative z-10 flex flex-col justify-between h-full min-w-0">
-                      <div className="flex items-center gap-1">
-                        <span className="font-display font-black italic text-sm text-amber-300 drop-shadow">
-                          DAY{daySeven.day}
-                        </span>
-                        {isDay7Claimed && (
-                          <span className="w-4 h-4 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shadow">
-                            <Check className="w-2.5 h-2.5 stroke-[3.5]" />
-                          </span>
-                        )}
-                      </div>
-                      <div className="font-display font-black text-xs text-white leading-tight tabular-nums whitespace-nowrap">
-                        {daySeven.label}
-                      </div>
-                    </div>
-
-                    <div className="-mr-1.5 -my-1 shrink-0">
-                      <Day7GrandChestArtwork />
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
-
-            {dailyClaimable ? (
-              <button
-                type="button"
-                onClick={() => {
-                  const res = onClaimDaily();
-                  if (!res) return;
-                  soundFx.playCoinGain();
-                  showToast(`DAY ${res.day} 報酬（${res.label}）を受け取りました！`);
-                }}
-                className="w-full min-h-[46px] px-4 rounded-full bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 hover:from-amber-200 hover:to-amber-500 text-slate-950 font-black text-xs sm:text-sm border border-amber-100/85 shadow-[0_4px_0_#92400E,0_0_20px_rgba(251,191,36,0.48)] active:translate-y-[2px] active:shadow-[0_2px_0_#92400E] flex items-center justify-center gap-2 cursor-pointer transition-all"
-              >
-                <Sparkles className="w-4 h-4 shrink-0" />
-                <span>本日の報酬（DAY {economy.dailyStep + 1}）を受け取る</span>
-              </button>
-            ) : (
-              <div className="w-full min-h-[42px] px-3 rounded-full bg-[#060B18]/90 border border-slate-700/80 flex items-center justify-center gap-2 text-xs font-bold text-slate-300">
-                <Sparkles className="w-4 h-4 text-slate-400 shrink-0" />
-                <span>本日の報酬は受取済み（明日また受け取れます）</span>
-              </div>
-            )}
           </div>
         </section>
 
@@ -853,7 +813,7 @@ export const StoreScreen: React.FC<StoreScreenProps> = ({
                       : 'bg-slate-900/90 text-sky-200/60 border border-cyan-500/40 cursor-not-allowed'
                   }`}
                 >
-                  {RUBY_HEART_REFILL_COST} ルビー
+                  {isHeartsFull ? '満タン' : `${rubyHeartCost} ルビー`}
                 </button>
               </div>
             </div>

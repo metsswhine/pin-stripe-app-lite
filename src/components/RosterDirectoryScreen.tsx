@@ -37,7 +37,7 @@ const TeamCrestIcon: React.FC<{ team: OpponentTeam; className?: string }> = ({
         src={src}
         alt={team.name}
         referrerPolicy="no-referrer"
-        className={chromaMode ? 'h-full w-auto max-w-none object-contain' : 'w-full h-full object-cover'}
+        className={chromaMode ? 'w-full h-full object-contain p-0.5' : 'w-full h-full object-cover'}
       />
     </div>
   );
@@ -126,7 +126,7 @@ export const RosterDirectoryScreen: React.FC<RosterDirectoryScreenProps> = ({
                   src={myTeamSrc}
                   alt="MY TEAM"
                   referrerPolicy="no-referrer"
-                  className="h-full w-auto max-w-none object-contain"
+                  className="w-full h-full object-contain p-0.5"
                 />
               </div>
               <div className="flex-1 min-w-0">

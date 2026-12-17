@@ -7,6 +7,7 @@ export type ChromaMode =
   | 'blue_clean_p2'
   | 'green'
   | 'green_soft'
+  | 'green_shoe'
   | 'green_soft_zoom2x'
   | 'green_dino_team'
   | 'olive_soft'
@@ -335,6 +336,140 @@ function processGreenSoftBackground(data: Uint8ClampedArray, srcW: number, srcH:
         if (dom > 45 && g > 95) {
           data[idx4 + 3] = Math.round(Math.max(40, 255 * (1 - (dom - 45) / 35)));
           data[idx4 + 1] = Math.min(g, maxRB + 22);
+        }
+      }
+    }
+  }
+}
+
+function processGreenShoeBackground(data: Uint8ClampedArray, srcW: number, srcH: number): void {
+  const { bgR, bgG, bgB } = sampleCornerBackground(data, srcW, srcH);
+  const total = srcW * srcH;
+  const isBg = new Uint8Array(total);
+  const visited = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  let head = 0;
+  let tail = 0;
+
+  const matchesGreenBackdrop = (idx4: number, y: number): boolean => {
+    const r = data[idx4];
+    const g = data[idx4 + 1];
+    const b = data[idx4 + 2];
+    const maxRB = Math.max(r, b);
+    const excess = g - maxRB;
+
+    // Bright & mid studio green backdrop
+    if (excess > 18 && g > 48 && g > r + 18 && g > b + 15 && r < 145 && b < 150) {
+      return true;
+    }
+
+    // Connected dark-green studio floor shadow beneath/around soles
+    const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
+    if (excess > 9 && g > r + 10 && g > b + 8 && g > 28 && r < 105 && b < 105 && dist < 155) {
+      return true;
+    }
+
+    // Softer contact shadow gradient in the lower half of the studio floor
+    if (y > srcH * 0.45 && excess > 6 && g > r + 7 && g > b + 6 && r < 92 && b < 96) {
+      return true;
+    }
+
+    return false;
+  };
+
+  const tryPush = (px: number, py: number) => {
+    const p = py * srcW + px;
+    if (visited[p]) return;
+    visited[p] = 1;
+    if (matchesGreenBackdrop(p * 4, py)) {
+      isBg[p] = 1;
+      queue[tail++] = p;
+    }
+  };
+
+  for (let x = 0; x < srcW; x++) {
+    tryPush(x, 0);
+    tryPush(x, srcH - 1);
+  }
+  for (let y = 1; y < srcH - 1; y++) {
+    tryPush(0, y);
+    tryPush(srcW - 1, y);
+  }
+
+  while (head < tail) {
+    const p = queue[head++];
+    const x = p % srcW;
+    const y = (p - x) / srcW;
+    if (x > 0) tryPush(x - 1, y);
+    if (x + 1 < srcW) tryPush(x + 1, y);
+    if (y > 0) tryPush(x, y - 1);
+    if (y + 1 < srcH) tryPush(x, y + 1);
+  }
+
+  // Clear enclosed green holes (e.g. gaps between bunny ears, laces, or shoe collars)
+  for (let p = 0; p < total; p++) {
+    if (isBg[p]) continue;
+    const idx4 = p * 4;
+    const r = data[idx4];
+    const g = data[idx4 + 1];
+    const b = data[idx4 + 2];
+    const maxRB = Math.max(r, b);
+    if (g - maxRB > 26 && g > r + 26 && g > b + 22 && r < 118 && b < 126) {
+      isBg[p] = 1;
+    }
+  }
+
+  const edgeRing1 = new Uint8Array(total);
+  for (let y = 0; y < srcH; y++) {
+    for (let x = 0; x < srcW; x++) {
+      const p = y * srcW + x;
+      const idx4 = p * 4;
+      if (isBg[p]) {
+        data[idx4 + 3] = 0;
+        continue;
+      }
+
+      const touchesBg1 =
+        (x > 0 && isBg[p - 1]) ||
+        (x + 1 < srcW && isBg[p + 1]) ||
+        (y > 0 && isBg[p - srcW]) ||
+        (y + 1 < srcH && isBg[p + srcW]);
+
+      const r = data[idx4];
+      const g = data[idx4 + 1];
+      const b = data[idx4 + 2];
+      const maxRB = Math.max(r, b);
+      const dom = g - maxRB;
+
+      if (touchesBg1) {
+        edgeRing1[p] = 1;
+        if (dom > 2) {
+          data[idx4 + 3] =
+            dom > 14 ? 0 : Math.round(Math.max(16, 255 * Math.max(0, 1 - (dom - 2) / 13)));
+          data[idx4 + 1] = Math.min(g, maxRB);
+        }
+      } else if (dom > 2) {
+        // Clamp green bounce on neutral soles/laces without affecting yellow/brown/red/blue tones
+        data[idx4 + 1] = Math.min(g, maxRB + (y > srcH * 0.5 ? 1 : 2));
+      }
+    }
+  }
+
+  // Second fringe ring to soften any remaining anti-aliased edge step
+  for (let y = 1; y < srcH - 1; y++) {
+    for (let x = 1; x < srcW - 1; x++) {
+      const p = y * srcW + x;
+      if (isBg[p] || edgeRing1[p]) continue;
+      if (edgeRing1[p - 1] || edgeRing1[p + 1] || edgeRing1[p - srcW] || edgeRing1[p + srcW]) {
+        const idx4 = p * 4;
+        const r = data[idx4];
+        const g = data[idx4 + 1];
+        const b = data[idx4 + 2];
+        const maxRB = Math.max(r, b);
+        const dom = g - maxRB;
+        if (dom > 8) {
+          data[idx4 + 3] = Math.round(Math.max(110, 255 * Math.max(0, 1 - (dom - 8) / 26)));
+          data[idx4 + 1] = Math.min(g, maxRB);
         }
       }
     }
@@ -1516,6 +1651,7 @@ function processChromaCanvas(img: HTMLImageElement, mode: ChromaMode): CutoutAss
     mode === 'blue_soft' ||
     mode === 'blue_strong' ||
     mode === 'green_soft' ||
+    mode === 'green_shoe' ||
     mode === 'green_soft_zoom2x' ||
     mode === 'green_dino_team' ||
     mode === 'olive_soft' ||
@@ -1525,6 +1661,8 @@ function processChromaCanvas(img: HTMLImageElement, mode: ChromaMode): CutoutAss
       processBlueSoftBackground(data, srcW, srcH);
     } else if (mode === 'blue_strong') {
       processBlueStrongBackground(data, srcW, srcH);
+    } else if (mode === 'green_shoe') {
+      processGreenShoeBackground(data, srcW, srcH);
     } else if (mode === 'green_soft' || mode === 'green_soft_zoom2x') {
       processGreenSoftBackground(data, srcW, srcH);
     } else if (mode === 'green_dino_team') {
@@ -1534,7 +1672,7 @@ function processChromaCanvas(img: HTMLImageElement, mode: ChromaMode): CutoutAss
     } else {
       processNavySoftBackground(data, srcW, srcH);
     }
-    const trimThresh = mode === 'green_dino_team' ? 64 : 18;
+    const trimThresh = mode === 'green_dino_team' ? 140 : mode === 'green_shoe' ? 110 : 18;
     for (let y = 0; y < srcH; y++) {
       for (let x = 0; x < srcW; x++) {
         const alpha = data[(y * srcW + x) * 4 + 3];
@@ -1643,6 +1781,16 @@ function processChromaCanvas(img: HTMLImageElement, mode: ChromaMode): CutoutAss
       minX = zMinX;
       maxX = zMaxX;
     }
+  }
+
+  if (mode === 'green_shoe') {
+    return cropCenteredSquare(work, srcW, srcH, minX, minY, maxX, maxY, 0.06);
+  }
+
+  if (mode === 'green_dino_team') {
+    const bh = maxY - minY + 1;
+    const headMaxX = Math.min(maxX, Math.round(minX + bh * 0.88));
+    return cropCenteredSquare(work, srcW, srcH, minX, minY, headMaxX, maxY, 0.05);
   }
 
   const pad = 2;

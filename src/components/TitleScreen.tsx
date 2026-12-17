@@ -17,7 +17,6 @@ import { EconomyState } from '../types/game';
 interface TitleScreenProps {
   economy: EconomyState;
   nextHeartSec: number;
-  hasClaimableDaily: boolean;
   onStartTraining: () => void;
   onOpenTournament: () => void;
   onOpenEquipment: () => void;
@@ -165,7 +164,6 @@ const CupLaurelCrest: React.FC = () => (
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   economy,
   nextHeartSec,
-  hasClaimableDaily,
   onStartTraining,
   onOpenTournament,
   onOpenEquipment,
@@ -371,11 +369,6 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               }}
               className="relative min-h-[62px] px-2.5 sm:px-3 py-2.5 rounded-2xl bg-gradient-to-br from-pink-600/90 via-rose-800/95 to-[#2D081D] hover:from-pink-500 hover:to-rose-800 border border-pink-400/80 shadow-[0_4px_0_#831843,0_0_16px_rgba(236,72,153,0.34)] active:translate-y-[2px] text-left flex items-center justify-between gap-1.5 transition-all cursor-pointer"
             >
-              {hasClaimableDaily && (
-                <span className="absolute -top-2 right-2.5 px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-display font-black text-[9px] tracking-wider shadow-[0_0_10px_rgba(251,191,36,0.75)]">
-                  DAILY!
-                </span>
-              )}
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-xl bg-pink-500/25 border border-pink-200/55 flex items-center justify-center shrink-0">
                   <ShoppingBag className="w-5 h-5 text-pink-100" />
@@ -383,7 +376,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 <div className="min-w-0">
                   <div className="font-black text-sm text-white leading-tight">ストア</div>
                   <div className="text-[10px] font-bold text-pink-100/85 mt-0.5 truncate">
-                    報酬・宝箱・回復
+                    ショップ・宝箱・回復
                   </div>
                 </div>
               </div>

@@ -7,6 +7,7 @@ import {
   ChestOpenSource,
   ChestTypeId,
   DailyRewardDef,
+  DailyStoreState,
   EconomyState,
   EquipmentInventoryState,
   EquipmentSlotType,
@@ -25,12 +26,22 @@ import { BALL_TYPES, getBallById, loadTeamSetupFromStorage } from './pins';
 
 export const MAX_HEARTS = 7;
 export const HEART_REGEN_MS = 5 * 60 * 1000; // 5 minutes per 1 heart
-export const RUBY_HEART_REFILL_COST = 10;
+
+export function getRubyHeartRefillCost(hearts: number): number {
+  const missing = Math.max(0, MAX_HEARTS - Math.max(0, Math.min(MAX_HEARTS, Math.floor(hearts))));
+  return missing * 3;
+}
+
+export const STORE_FREE_DAILY_RUBIES = 15;
+export const STORE_TICKET_COIN_PRICE = 700;
+export const STORE_DAILY_OFFER_RUBY_PRICE = 100;
 
 const LOADOUT_STORAGE_KEY = 'pin_strike_loadout_v1';
 const OWNED_GEAR_STORAGE_KEY = 'pin_strike_owned_gear_v1';
 const ECONOMY_STORAGE_KEY = 'pin_strike_economy_v1';
 const INVENTORY_STORAGE_KEY = 'pin_strike_inventory_v1';
+const DAILY_STORE_STORAGE_KEY = 'pin_strike_daily_store_v1';
+const WELCOME_GIFT_STORAGE_KEY = 'pin_strike_welcome_gift_v1';
 
 // ---------- Equipment Level-Up & Frame Configuration ----------
 
@@ -168,15 +179,15 @@ export const CHEST_DROP_TABLES: Record<ChestTypeId, ChestDropTable> = {
     LEGEND: 1,
   },
   silver: {
-    COMMON: 15,
+    COMMON: 30,
     RARE: 50,
-    EPIC: 28,
-    LEGEND: 7,
+    EPIC: 20,
+    LEGEND: 0,
   },
   gold: {
     COMMON: 0,
-    RARE: 20,
-    EPIC: 52,
+    RARE: 0,
+    EPIC: 72,
     LEGEND: 28,
   },
 };
@@ -190,16 +201,16 @@ export const DUPLICATE_TICKET_BY_RARITY: Record<GearRarity, number> = {
 
 // Extensible Gear Catalog for Arm Supporter (POWER), Glove (CURVE), Shoes (SPEED)
 export const GEAR_CATALOG: GearItem[] = [
-  // Arm Supporters (9 items: POWER +5..+50, ordered from Ragged to Dino)
+  // Arm Supporters (COMMON ~12-15, RARE ~24, EPIC ~36, LEGEND ~46-48)
   {
     id: 'arm_ragged',
     slot: 'armSupporter',
     name: 'ボロいサポーター',
-    description: 'ほつれだらけの入門サポーター。わずかにパワーを底上げする。',
+    description: 'ほつれだらけの入門サポーター。軽くて身軽に振れる基本装備。',
     rarity: 'COMMON',
-    powerBonus: 5,
+    powerBonus: 10,
     curveBonus: 0,
-    speedBonus: 0,
+    speedBonus: 2,
     accentColor: '#78716C',
     imageUrl: '/assets/aistudio/arm_ボロい.jpg',
     imageChroma: 'green_soft',
@@ -208,11 +219,11 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'arm_cloth',
     slot: 'armSupporter',
     name: '布のサポーター',
-    description: '通気性の良い布製アームサポーター。基本のスイング力が安定する。',
+    description: '通気性の良い布製アームサポーター。手首の返しが柔らかくカーブもわずかに安定。',
     rarity: 'COMMON',
-    powerBonus: 10,
-    curveBonus: 0,
-    speedBonus: 0,
+    powerBonus: 11,
+    curveBonus: 2,
+    speedBonus: 1,
     accentColor: '#D6D3D1',
     imageUrl: '/assets/aistudio/arm_布.jpg',
     imageChroma: 'green_soft',
@@ -221,11 +232,11 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'arm_sports',
     slot: 'armSupporter',
     name: 'スポーツサポーター',
-    description: '伸縮ニットが肘と腕をしっかり支える競技用サポーター。',
+    description: '伸縮ニットが肘と腕をしっかり支える競技用サポーター。俊敏な振り出しを助ける。',
     rarity: 'COMMON',
-    powerBonus: 15,
+    powerBonus: 12,
     curveBonus: 0,
-    speedBonus: 0,
+    speedBonus: 3,
     accentColor: '#64748B',
     imageUrl: '/assets/aistudio/arm_スポーツ.jpg',
     imageChroma: 'green_soft',
@@ -234,10 +245,10 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'arm_banana',
     slot: 'armSupporter',
     name: 'バナナサポーター',
-    description: 'バナナ皮仕立ての補強プロテクター。しなやかな弾力でパワーを高める。',
+    description: 'バナナ皮仕立ての補強プロテクター。しなやかな弾力でパワーに加えカーブも強化！',
     rarity: 'RARE',
-    powerBonus: 20,
-    curveBonus: 0,
+    powerBonus: 18,
+    curveBonus: 6,
     speedBonus: 0,
     accentColor: '#EAB308',
     imageUrl: '/assets/aistudio/arm_バナナ.jpg',
@@ -247,11 +258,11 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'arm_veggie',
     slot: 'armSupporter',
     name: '野菜サポーター',
-    description: '瑞々しいズッキーニ型の変わり種サポーター。見た目以上の剛腕を生む。',
+    description: '瑞々しいズッキーニ型の変わり種サポーター。見た目以上の剛腕と安定バランスを生む。',
     rarity: 'RARE',
-    powerBonus: 25,
-    curveBonus: 0,
-    speedBonus: 0,
+    powerBonus: 20,
+    curveBonus: 2,
+    speedBonus: 2,
     accentColor: '#16A34A',
     imageUrl: '/assets/aistudio/arm_野菜.jpg',
     imageChroma: 'blue_soft',
@@ -260,11 +271,11 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'arm_idol',
     slot: 'armSupporter',
     name: 'アイドルサポーター',
-    description: 'フリルとリボンが彩るステージ仕様。熱い声援がパワフルな一投を支える。',
+    description: 'フリルとリボンが彩るステージ仕様。華麗なスイングでパワーとカーブを両立！',
     rarity: 'EPIC',
-    powerBonus: 31,
-    curveBonus: 0,
-    speedBonus: 0,
+    powerBonus: 28,
+    curveBonus: 5,
+    speedBonus: 3,
     accentColor: '#EC4899',
     imageUrl: '/assets/aistudio/arm_アイドル.jpg',
     imageChroma: 'green_soft',
@@ -273,11 +284,11 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'arm_bunny',
     slot: 'armSupporter',
     name: 'バニーサポーター',
-    description: 'カフス付き黒タイツ仕立ての上位ギア。腕の振りが鋭く加速する。',
+    description: 'カフス付き黒タイツ仕立ての上位ギア。バニーの俊敏さで腕の振りが鋭く加速！',
     rarity: 'EPIC',
-    powerBonus: 37,
-    curveBonus: 0,
-    speedBonus: 0,
+    powerBonus: 28,
+    curveBonus: 2,
+    speedBonus: 6,
     accentColor: '#A855F7',
     imageUrl: '/assets/aistudio/arm_バニー.jpg',
     imageChroma: 'green_soft',
@@ -286,11 +297,11 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'arm_steel',
     slot: 'armSupporter',
     name: '鋼鉄のサポーター',
-    description: '鎖帷子と鋼鉄プレートで武装した重装甲スリーブ。圧倒的な破壊力を発揮！',
+    description: '鎖帷子と鋼鉄プレートで武装した重装甲スリーブ。特化型の圧倒的パワーを発揮！',
     rarity: 'LEGEND',
-    powerBonus: 43,
+    powerBonus: 44,
     curveBonus: 0,
-    speedBonus: 0,
+    speedBonus: 2,
     accentColor: '#94A3B8',
     imageUrl: '/assets/aistudio/arm_鋼鉄.jpg',
     imageChroma: 'green_soft',
@@ -299,25 +310,25 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'arm_dino',
     slot: 'armSupporter',
     name: '恐竜サポーター',
-    description: '太古の竜鱗を鍛え上げた最強アームサポーター。パワーが一気に+50上昇する！',
+    description: '太古の竜鱗を鍛え上げた最強アームサポーター。野性の剛腕に加え全能力が底上げ！',
     rarity: 'LEGEND',
-    powerBonus: 50,
-    curveBonus: 0,
-    speedBonus: 0,
+    powerBonus: 40,
+    curveBonus: 4,
+    speedBonus: 4,
     accentColor: '#65A30D',
     imageUrl: '/assets/aistudio/arm_恐竜.jpg',
     imageChroma: 'green_soft',
   },
 
-  // Gloves (9 items: CURVE +5..+40; Banana CURVE +40 only, Steel also POWER +10, Dino also POWER +15)
+  // Gloves (COMMON ~11-14, RARE ~24, EPIC ~36, LEGEND ~46-48)
   {
     id: 'glove_ragged',
     slot: 'glove',
     name: 'ボロいグローブ',
-    description: '擦り切れた入門グローブ。わずかにカーブ性能を底上げする。',
+    description: '擦り切れた入門グローブ。最低限のグリップとわずかなパワー補助がある。',
     rarity: 'COMMON',
-    powerBonus: 0,
-    curveBonus: 5,
+    powerBonus: 1,
+    curveBonus: 10,
     speedBonus: 0,
     accentColor: '#78716C',
     imageUrl: '/assets/aistudio/ボロいグローブ.jpg',
@@ -327,11 +338,11 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'glove_cloth',
     slot: 'glove',
     name: '布のグローブ',
-    description: '軽くて扱いやすい布製グローブ。基本のカーブ回転が安定する。',
+    description: '軽くて扱いやすい布製グローブ。素早いリリースでスピードも少しアップ。',
     rarity: 'COMMON',
     powerBonus: 0,
-    curveBonus: 8,
-    speedBonus: 0,
+    curveBonus: 11,
+    speedBonus: 2,
     accentColor: '#94A3B8',
     imageUrl: '/assets/aistudio/布のグローブ.jpg',
     imageChroma: 'green_soft',
@@ -340,9 +351,9 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'glove_leather',
     slot: 'glove',
     name: '皮のグローブ',
-    description: '手になじむ本革仕上げ。指先の掛かりが良くカーブが曲がりやすくなる。',
+    description: '手になじむ本革仕上げ。しっかりした握りでカーブとパワーが安定する。',
     rarity: 'COMMON',
-    powerBonus: 0,
+    powerBonus: 2,
     curveBonus: 12,
     speedBonus: 0,
     accentColor: '#B45309',
@@ -353,11 +364,11 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'glove_red',
     slot: 'glove',
     name: '赤グローブ',
-    description: '鮮烈なレッドモデルの競技用グローブ。鋭いスピンとカーブを生み出す。',
+    description: '鮮烈なレッドモデルの競技用グローブ。鋭いスピンに力強いパワーが加わる。',
     rarity: 'RARE',
-    powerBonus: 0,
-    curveBonus: 15,
-    speedBonus: 0,
+    powerBonus: 4,
+    curveBonus: 18,
+    speedBonus: 2,
     accentColor: '#EF4444',
     imageUrl: '/assets/aistudio/赤グローブ.jpg',
     imageChroma: 'green_soft',
@@ -366,11 +377,11 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'glove_banana',
     slot: 'glove',
     name: 'バナナグローブ',
-    description: '滑らかなバナナ皮仕立てのカーブ特化グローブ。強烈な曲がりでコースを攻略！',
+    description: '滑らかなバナナ皮仕立てのカーブグローブ。ツルッと切れる回転と伸びを実現！',
     rarity: 'RARE',
     powerBonus: 0,
-    curveBonus: 40,
-    speedBonus: 0,
+    curveBonus: 21,
+    speedBonus: 3,
     accentColor: '#EAB308',
     imageUrl: '/assets/aistudio/バナナグローブ.jpg',
     imageChroma: 'green_soft',
@@ -379,11 +390,11 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'glove_idol',
     slot: 'glove',
     name: 'アイドルグローブ',
-    description: 'レースとリボンが輝くステージ仕様グローブ。華麗なカーブ軌道を描く。',
+    description: 'レースとリボンが輝くステージ仕様グローブ。軽やかな指さばきでスピードも上昇！',
     rarity: 'EPIC',
-    powerBonus: 0,
-    curveBonus: 24,
-    speedBonus: 0,
+    powerBonus: 3,
+    curveBonus: 28,
+    speedBonus: 5,
     accentColor: '#EC4899',
     imageUrl: '/assets/aistudio/アイドルグローブ.jpg',
     imageChroma: 'green_soft',
@@ -394,9 +405,9 @@ export const GEAR_CATALOG: GearItem[] = [
     name: 'バニーグローブ',
     description: '艶やかなブラックレースの上位グローブ。高いグリップで大きく曲がる。',
     rarity: 'EPIC',
-    powerBonus: 0,
-    curveBonus: 30,
-    speedBonus: 0,
+    powerBonus: 4,
+    curveBonus: 29,
+    speedBonus: 3,
     accentColor: '#A855F7',
     imageUrl: '/assets/aistudio/バニーグローブ.jpg',
     imageChroma: 'green_soft',
@@ -405,10 +416,10 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'glove_steel',
     slot: 'glove',
     name: '鋼鉄のグローブ',
-    description: '重厚な鋼鉄装甲のガントレット。高いカーブ性能に加えパワーも+10強化。',
+    description: '重厚な鋼鉄装甲のガントレット。高いカーブ性能に加えパワーも+10強化！',
     rarity: 'LEGEND',
     powerBonus: 10,
-    curveBonus: 35,
+    curveBonus: 36,
     speedBonus: 0,
     accentColor: '#64748B',
     imageUrl: '/assets/aistudio/鋼鉄のグローブ.jpg',
@@ -418,133 +429,133 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'glove_dino',
     slot: 'glove',
     name: '恐竜グローブ',
-    description: '太古の龍鱗を纏う最強グローブ。極上のカーブに加えパワーも+15上昇する。',
+    description: '太古の龍鱗を纏う最強グローブ。極上のカーブに加えパワー・スピードも底上げ！',
     rarity: 'LEGEND',
-    powerBonus: 15,
-    curveBonus: 40,
-    speedBonus: 0,
+    powerBonus: 8,
+    curveBonus: 35,
+    speedBonus: 5,
     accentColor: '#16A34A',
     imageUrl: '/assets/aistudio/恐竜グローブ.jpg',
     imageChroma: 'green_soft',
   },
 
-  // Shoes (9 items: SPEED +10..+100, ordered from Ragged to Steel)
+  // Shoes (COMMON ~16-18, RARE ~29-30, EPIC ~42, LEGEND ~53)
   {
     id: 'shoes_ragged',
     slot: 'shoes',
     name: 'ボロいシューズ',
-    description: '擦り切れたヴィンテージ風の入門シューズ。助走の踏み出しをわずかに高める。',
+    description: '擦り切れたヴィンテージ風の入門シューズ。軽快な踏み出しをサポート。',
     rarity: 'COMMON',
     powerBonus: 0,
-    curveBonus: 0,
-    speedBonus: 10,
+    curveBonus: 1,
+    speedBonus: 15,
     accentColor: '#78716C',
     imageUrl: '/assets/aistudio/shoes_ボロい.jpg',
-    imageChroma: 'green_soft',
+    imageChroma: 'green_shoe',
   },
   {
     id: 'shoes_cloth',
     slot: 'shoes',
     name: '布のシューズ',
-    description: '軽量なキャンバス生地のシューズ。軽快な足取りで安定した助走ができる。',
+    description: '軽量なキャンバス生地のシューズ。滑らかな足さばきでカーブも微増。',
     rarity: 'COMMON',
     powerBonus: 0,
-    curveBonus: 0,
-    speedBonus: 20,
+    curveBonus: 2,
+    speedBonus: 16,
     accentColor: '#D6D3D1',
     imageUrl: '/assets/aistudio/shoes_布.jpg',
-    imageChroma: 'green_soft',
+    imageChroma: 'green_shoe',
   },
   {
     id: 'shoes_leather',
     slot: 'shoes',
     name: '革のシューズ',
-    description: 'しなやかな本革仕立てのウィングチップモデル。踏み込みとスライドが安定する。',
+    description: 'しなやかな本革仕立てのウィングチップ。力強い踏み込みでパワーも少し上がる。',
     rarity: 'COMMON',
-    powerBonus: 0,
-    curveBonus: 0,
-    speedBonus: 32,
+    powerBonus: 2,
+    curveBonus: 1,
+    speedBonus: 15,
     accentColor: '#B45309',
     imageUrl: '/assets/aistudio/shoes_革.jpg',
-    imageChroma: 'green_soft',
+    imageChroma: 'green_shoe',
   },
   {
     id: 'shoes_sports',
     slot: 'shoes',
     name: 'スポーツシューズ',
-    description: '通気メッシュと反発ソールを備えた競技用スニーカー。助走スピードが大きく向上する。',
+    description: '通気メッシュと反発ソールを備えた競技用スニーカー。安定して高スピードを発揮。',
     rarity: 'RARE',
-    powerBonus: 0,
-    curveBonus: 0,
-    speedBonus: 44,
+    powerBonus: 2,
+    curveBonus: 2,
+    speedBonus: 25,
     accentColor: '#3B82F6',
     imageUrl: '/assets/aistudio/shoes_sports.jpg',
-    imageChroma: 'green_soft',
+    imageChroma: 'green_shoe',
   },
   {
     id: 'shoes_banana',
     slot: 'shoes',
     name: 'バナナシューズ',
-    description: 'バナナ皮仕立てのユニークな一足。滑らかなスライドで初速を一気に加速させる！',
+    description: 'バナナ皮仕立てのユニークな一足。よく滑るステップでカーブ性能も+6アップ！',
     rarity: 'RARE',
     powerBonus: 0,
-    curveBonus: 0,
-    speedBonus: 55,
+    curveBonus: 6,
+    speedBonus: 24,
     accentColor: '#EAB308',
     imageUrl: '/assets/aistudio/shoes_banana.jpg',
-    imageChroma: 'green_soft',
+    imageChroma: 'green_shoe',
   },
   {
     id: 'shoes_bunny',
     slot: 'shoes',
     name: 'バニーガールシューズ',
-    description: 'ウサ耳としっぽが際立つ艶やかなエナメルシューズ。軽やかな跳躍力で急加速する。',
+    description: 'ウサ耳としっぽが際立つ艶やかなエナメルシューズ。軽やかな跳躍で急加速！',
     rarity: 'EPIC',
     powerBonus: 0,
-    curveBonus: 0,
-    speedBonus: 68,
+    curveBonus: 5,
+    speedBonus: 37,
     accentColor: '#EC4899',
     imageUrl: '/assets/aistudio/shoes_バニーガール.jpg',
-    imageChroma: 'green_soft',
+    imageChroma: 'green_shoe',
   },
   {
     id: 'shoes_sengoku',
     slot: 'shoes',
     name: '戦国シューズ',
-    description: '威厳ある甲冑の縅と家紋を纏った武将モデル。疾風のごとき踏み込みを繰り出す！',
+    description: '威厳ある甲冑の縅と家紋を纏った武将モデル。剛健な踏み込みでパワー+6！',
     rarity: 'EPIC',
-    powerBonus: 0,
+    powerBonus: 6,
     curveBonus: 0,
-    speedBonus: 80,
+    speedBonus: 36,
     accentColor: '#DC2626',
     imageUrl: '/assets/aistudio/shoes_戦国.jpg',
-    imageChroma: 'green_soft',
+    imageChroma: 'green_shoe',
   },
   {
     id: 'shoes_knight',
     slot: 'shoes',
     name: '西洋騎士シューズ',
-    description: '重厚な騎士プレートと紋章が刻まれた高貴な一足。圧倒的な推進力でレーンを駆ける。',
+    description: '重厚な騎士プレートと紋章が刻まれた高貴な一足。攻守に優れた高機動ブーツ。',
     rarity: 'LEGEND',
-    powerBonus: 0,
-    curveBonus: 0,
-    speedBonus: 90,
+    powerBonus: 5,
+    curveBonus: 4,
+    speedBonus: 44,
     accentColor: '#94A3B8',
     imageUrl: '/assets/aistudio/shoes_西洋騎士.jpg',
-    imageChroma: 'green_soft',
+    imageChroma: 'green_shoe',
   },
   {
     id: 'shoes_steel',
     slot: 'shoes',
     name: '鋼鉄シューズ',
-    description: '極限まで鍛え上げられた鋼鉄製の最上位シューズ。最高峰の助走スピードを誇る！',
+    description: '極限まで鍛え上げられた鋼鉄製の最上位シューズ。爆発的な助走とパワーを両立！',
     rarity: 'LEGEND',
-    powerBonus: 0,
+    powerBonus: 8,
     curveBonus: 0,
-    speedBonus: 100,
+    speedBonus: 45,
     accentColor: '#64748B',
     imageUrl: '/assets/aistudio/shoes_鋼鉄.jpg',
-    imageChroma: 'green_soft',
+    imageChroma: 'green_shoe',
   },
 ];
 
@@ -602,22 +613,11 @@ export function getEffectiveBallStats(
   level = 1
 ): EquipmentStatsDelta {
   const lv = Math.max(1, Math.min(EQUIPMENT_MAX_LEVEL, Math.floor(level || 1)));
-  if (lv === 1) {
-    return {
-      powerBonus: ball.powerBonus,
-      curveBonus: ball.curveBonus,
-      speedBonus: ball.speedBonus,
-    };
-  }
-  const scaleBallStat = (base: number): number => {
-    if (base <= 0) return 0;
-    if (base >= 10) return base + (lv - 1);
-    return base + Math.floor(lv * 0.75); // Lv2:+1, Lv3:+2, Lv4:+3, Lv5:+3
-  };
+  const bonus = (lv - 1) * 5;
   return {
-    powerBonus: scaleBallStat(ball.powerBonus),
-    curveBonus: scaleBallStat(ball.curveBonus),
-    speedBonus: scaleBallStat(ball.speedBonus),
+    powerBonus: ball.powerBonus + bonus,
+    curveBonus: ball.curveBonus + bonus,
+    speedBonus: ball.speedBonus + bonus,
   };
 }
 
@@ -626,40 +626,28 @@ export function getEffectiveGearStats(
   level = 1
 ): EquipmentStatsDelta {
   const lv = Math.max(1, Math.min(EQUIPMENT_MAX_LEVEL, Math.floor(level || 1)));
-  if (lv === 1) {
-    return {
-      powerBonus: gear.powerBonus,
-      curveBonus: gear.curveBonus,
-      speedBonus: gear.speedBonus,
-    };
-  }
-  const deltaLv = lv - 1;
-  const scalePrimary = (base: number) =>
-    base > 0 ? base + Math.round(deltaLv * Math.max(1.5, base * 0.08)) : 0;
+  const bonus = (lv - 1) * 5;
 
   if (gear.slot === 'armSupporter') {
     return {
-      powerBonus: scalePrimary(gear.powerBonus),
-      curveBonus: scalePrimary(gear.curveBonus),
-      speedBonus: scalePrimary(gear.speedBonus),
+      powerBonus: gear.powerBonus + bonus,
+      curveBonus: gear.curveBonus,
+      speedBonus: gear.speedBonus,
     };
   }
 
   if (gear.slot === 'glove') {
     return {
-      powerBonus: gear.powerBonus > 0 ? gear.powerBonus + Math.round(deltaLv * 1.5) : 0,
-      curveBonus: scalePrimary(gear.curveBonus),
-      speedBonus: scalePrimary(gear.speedBonus),
+      powerBonus: gear.powerBonus,
+      curveBonus: gear.curveBonus + bonus,
+      speedBonus: gear.speedBonus,
     };
   }
 
-  // Shoes: keep 100 cap for speedBonus; if base speed is already 100 (Sonic Slide Pro), grant subtle all-round control bonus per level
-  const nextSpeed = Math.min(100, scalePrimary(gear.speedBonus));
-  const topShoeUtilityBonus = gear.speedBonus >= 100 ? deltaLv : 0;
   return {
-    powerBonus: gear.powerBonus + topShoeUtilityBonus,
-    curveBonus: gear.curveBonus + topShoeUtilityBonus,
-    speedBonus: nextSpeed,
+    powerBonus: gear.powerBonus,
+    curveBonus: gear.curveBonus,
+    speedBonus: Math.min(100, gear.speedBonus + bonus),
   };
 }
 
@@ -1122,54 +1110,39 @@ export function computeCpuEquipStats(
 // ---------- Economy, Hearts & Weekly Daily Rewards ----------
 
 export const WEEKLY_DAILY_REWARDS: DailyRewardDef[] = [
-  { day: 1, coins: 100, rubies: 0, label: '100 コイン' },
-  { day: 2, coins: 150, rubies: 0, label: '150 コイン' },
-  { day: 3, coins: 0, rubies: 5, label: '5 ルビー' },
-  { day: 4, coins: 250, rubies: 0, label: '250 コイン' },
-  { day: 5, coins: 0, rubies: 10, label: '10 ルビー' },
-  { day: 6, coins: 400, rubies: 0, label: '400 コイン' },
-  { day: 7, coins: 500, rubies: 30, label: '500C + 30R', highlight: true },
+  { day: 1, coins: 300, rubies: 0, label: '300 コイン' },
+  { day: 2, coins: 0, rubies: 30, label: '30 ルビー' },
+  { day: 3, coins: 0, rubies: 0, rewardRarity: 'COMMON', label: 'ノーマル装備' },
+  { day: 4, coins: 0, rubies: 30, label: '30 ルビー' },
+  { day: 5, coins: 300, rubies: 0, label: '300 コイン' },
+  { day: 6, coins: 0, rubies: 30, label: '30 ルビー' },
+  { day: 7, coins: 0, rubies: 0, rewardRarity: 'RARE', label: 'レア装備', highlight: true },
 ];
 
 export interface StoreChestDef {
-  id: ChestTypeId;
+  id: 'silver' | 'gold';
   name: string;
   subtitle: string;
   priceLabel: string;
-  currency: 'COIN' | 'RUBY' | 'AD';
-  priceAmount?: number;
   description: string;
   accentColor: string;
 }
 
 export const STORE_CHESTS: StoreChestDef[] = [
   {
-    id: 'normal',
-    name: 'ノーマル宝箱',
-    subtitle: 'NORMAL CHEST',
-    priceLabel: '300 コイン',
-    currency: 'COIN',
-    priceAmount: 300,
-    description: 'ノーマル・レア装備を中心に排出！低確率でエピック・レジェンドも狙える基本宝箱。',
-    accentColor: '#38BDF8',
-  },
-  {
     id: 'silver',
     name: 'シルバー宝箱',
     subtitle: 'SILVER CHEST',
-    priceLabel: '50 ルビー',
-    currency: 'RUBY',
-    priceAmount: 50,
-    description: 'レア・エピック装備を中心に排出！レジェンド装備の出現率も高い上位宝箱。',
+    priceLabel: '広告閲覧 / 50 ルビー',
+    description: 'ノーマル・レア・エピック装備を排出！広告閲覧または50ルビーで開封可能。',
     accentColor: '#E2E8F0',
   },
   {
     id: 'gold',
     name: 'ゴールド宝箱',
     subtitle: 'GOLD CHEST',
-    priceLabel: '広告視聴で購入',
-    currency: 'AD',
-    description: 'エピック・レジェンド装備に特化した最高峰宝箱！トーナメント優勝でも1個獲得。',
+    priceLabel: '広告閲覧 / 宝箱のカギ ×1',
+    description: 'エピック・レジェンド装備のみを排出！広告閲覧またはトーナメント優勝の「宝箱のカギ」で開封。',
     accentColor: '#F59E0B',
   },
 ];
@@ -1300,12 +1273,13 @@ export function refillHeartsByAd(state: EconomyState, nowMs = Date.now()): Econo
 
 export function refillHeartsByRuby(state: EconomyState, nowMs = Date.now()): EconomyState | null {
   const current = applyHeartRegen(state, nowMs);
-  if (current.hearts >= MAX_HEARTS || current.rubies < RUBY_HEART_REFILL_COST) {
+  const cost = getRubyHeartRefillCost(current.hearts);
+  if (current.hearts >= MAX_HEARTS || cost <= 0 || current.rubies < cost) {
     return null;
   }
   const nextState: EconomyState = {
     ...current,
-    rubies: current.rubies - RUBY_HEART_REFILL_COST,
+    rubies: current.rubies - cost,
     hearts: MAX_HEARTS,
     lastHeartRegenAt: null,
   };
@@ -1351,16 +1325,109 @@ export function canClaimDailyReward(state: EconomyState, nowMs = Date.now()): bo
   return state.lastDailyClaimDate !== today;
 }
 
+function getEntryStatSum(entry: UnifiedEquipmentEntry): number {
+  if (entry.ball) {
+    return entry.ball.powerBonus + entry.ball.curveBonus + entry.ball.speedBonus;
+  }
+  if (entry.gear) {
+    return entry.gear.powerBonus + entry.gear.curveBonus + entry.gear.speedBonus;
+  }
+  return 0;
+}
+
+function pickRandomEquipmentByRarity(
+  inventory: EquipmentInventoryState,
+  rarity: 'COMMON' | 'RARE',
+  preferLowestRank: boolean,
+  excludeBalls = false
+): UnifiedEquipmentEntry {
+  const all = getAllUnifiedEquipment().filter(
+    (item) =>
+      item.rarity === rarity &&
+      item.key !== 'ball:normal' &&
+      (!excludeBalls || item.category !== 'ball')
+  );
+  const unowned = all.filter((item) => !isEquipmentOwned(inventory, item.category, item.id));
+  const basePool = unowned.length > 0 ? unowned : all;
+
+  if (!preferLowestRank) {
+    return basePool[Math.floor(Math.random() * basePool.length)];
+  }
+
+  // Prefer the lowest-stat-rank items (e.g. ragged gear or starter-tier common balls)
+  const sorted = [...basePool].sort((a, b) => getEntryStatSum(a) - getEntryStatSum(b));
+  const minSum = getEntryStatSum(sorted[0]);
+  const lowestPool = sorted.filter((item) => getEntryStatSum(item) <= minSum + 2);
+  return lowestPool[Math.floor(Math.random() * lowestPool.length)];
+}
+
+function grantEquipmentToInventory(
+  inventory: EquipmentInventoryState,
+  entry: UnifiedEquipmentEntry
+): {
+  nextInventory: EquipmentInventoryState;
+  isDuplicate: boolean;
+  ticketsAwarded: number;
+} {
+  const currentlyOwnedLevel = getEquipmentLevel(inventory, entry.category, entry.id);
+  const isDuplicate = currentlyOwnedLevel >= 1;
+  const ticketsAwarded = isDuplicate ? DUPLICATE_TICKET_BY_RARITY[entry.rarity] : 0;
+
+  const nextBallLevels = { ...inventory.ballLevels };
+  const nextGearLevels = { ...inventory.gearLevels };
+  if (!isDuplicate) {
+    if (entry.category === 'ball') {
+      nextBallLevels[entry.id] = 1;
+    } else {
+      nextGearLevels[entry.id] = 1;
+    }
+  }
+
+  const nextInventory: EquipmentInventoryState = {
+    ...inventory,
+    ballLevels: nextBallLevels,
+    gearLevels: nextGearLevels,
+    upgradeTickets: inventory.upgradeTickets + ticketsAwarded,
+  };
+  saveEquipmentInventory(nextInventory);
+  return { nextInventory, isDuplicate, ticketsAwarded };
+}
+
+export interface DailyClaimOutcome {
+  nextState: EconomyState;
+  nextInventory: EquipmentInventoryState;
+  reward: DailyRewardDef;
+  grantedEntry: UnifiedEquipmentEntry | null;
+  isDuplicate: boolean;
+  ticketsAwarded: number;
+}
+
 export function claimDailyReward(
   state: EconomyState,
+  inventory: EquipmentInventoryState,
   nowMs = Date.now()
-): { nextState: EconomyState; reward: DailyRewardDef } | null {
+): DailyClaimOutcome | null {
   const today = getLocalDateKey(nowMs);
   if (state.lastDailyClaimDate === today) return null;
 
   const current = applyHeartRegen(state, nowMs);
   const reward = WEEKLY_DAILY_REWARDS[current.dailyStep % WEEKLY_DAILY_REWARDS.length];
   const nextStep = (current.dailyStep + 1) % WEEKLY_DAILY_REWARDS.length;
+
+  let nextInventory = inventory;
+  let grantedEntry: UnifiedEquipmentEntry | null = null;
+  let isDuplicate = false;
+  let ticketsAwarded = 0;
+
+  if (reward.rewardRarity) {
+    const preferLowestRank = reward.rewardRarity === 'COMMON';
+    const picked = pickRandomEquipmentByRarity(inventory, reward.rewardRarity, preferLowestRank);
+    const granted = grantEquipmentToInventory(inventory, picked);
+    nextInventory = granted.nextInventory;
+    grantedEntry = picked;
+    isDuplicate = granted.isDuplicate;
+    ticketsAwarded = granted.ticketsAwarded;
+  }
 
   const nextState: EconomyState = {
     ...current,
@@ -1370,7 +1437,222 @@ export function claimDailyReward(
     lastDailyClaimDate: today,
   };
   saveEconomyState(nextState);
-  return { nextState, reward };
+  return {
+    nextState,
+    nextInventory,
+    reward,
+    grantedEntry,
+    isDuplicate,
+    ticketsAwarded,
+  };
+}
+
+// ---------- First-Time Welcome Gift ----------
+
+export function loadWelcomeGiftClaimed(): boolean {
+  try {
+    const raw = localStorage.getItem(WELCOME_GIFT_STORAGE_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { claimed?: boolean };
+    return Boolean(parsed.claimed);
+  } catch {
+    return false;
+  }
+}
+
+export function claimWelcomeGift(
+  inventory: EquipmentInventoryState,
+  nowMs = Date.now()
+): {
+  nextInventory: EquipmentInventoryState;
+  entry: UnifiedEquipmentEntry;
+  isDuplicate: boolean;
+  ticketsAwarded: number;
+} {
+  const picked = pickRandomEquipmentByRarity(inventory, 'COMMON', false, true);
+  const granted = grantEquipmentToInventory(inventory, picked);
+  try {
+    localStorage.setItem(
+      WELCOME_GIFT_STORAGE_KEY,
+      JSON.stringify({ claimed: true, itemKey: picked.key, claimedAt: nowMs })
+    );
+  } catch {
+    // Ignore storage errors
+  }
+  return {
+    nextInventory: granted.nextInventory,
+    entry: picked,
+    isDuplicate: granted.isDuplicate,
+    ticketsAwarded: granted.ticketsAwarded,
+  };
+}
+
+// ---------- Store Daily Rotating Offers, Free Rubies & Ticket Shop ----------
+
+function hashDateSeed(dateKey: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < dateKey.length; i += 1) {
+    h ^= dateKey.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+export function getDailyRandomShopOffers(nowMs = Date.now()): UnifiedEquipmentEntry[] {
+  const dateKey = getLocalDateKey(nowMs);
+  const pool = getAllUnifiedEquipment().filter(
+    (item) =>
+      (item.rarity === 'COMMON' || item.rarity === 'RARE') &&
+      item.key !== 'ball:normal'
+  );
+  if (pool.length <= 2) return pool;
+
+  let seed = hashDateSeed(dateKey);
+  const nextRand = (): number => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  const shuffled = [...pool];
+  for (let i = shuffled.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(nextRand() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled.slice(0, 2);
+}
+
+export function loadDailyStoreState(nowMs = Date.now()): DailyStoreState {
+  const today = getLocalDateKey(nowMs);
+  try {
+    const raw = localStorage.getItem(DAILY_STORE_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<DailyStoreState>;
+      if (parsed.dateKey === today) {
+        return {
+          dateKey: today,
+          freeRubyClaimed: Boolean(parsed.freeRubyClaimed),
+          purchasedOfferKeys: Array.isArray(parsed.purchasedOfferKeys)
+            ? parsed.purchasedOfferKeys.filter((k): k is string => typeof k === 'string')
+            : [],
+        };
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  const fresh: DailyStoreState = {
+    dateKey: today,
+    freeRubyClaimed: false,
+    purchasedOfferKeys: [],
+  };
+  saveDailyStoreState(fresh);
+  return fresh;
+}
+
+export function saveDailyStoreState(state: DailyStoreState): void {
+  try {
+    localStorage.setItem(DAILY_STORE_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function claimStoreFreeRubies(
+  economy: EconomyState,
+  dailyStore: DailyStoreState,
+  nowMs = Date.now()
+): { nextEconomy: EconomyState; nextDailyStore: DailyStoreState } | null {
+  const today = getLocalDateKey(nowMs);
+  const synced =
+    dailyStore.dateKey === today
+      ? dailyStore
+      : { dateKey: today, freeRubyClaimed: false, purchasedOfferKeys: [] };
+  if (synced.freeRubyClaimed) return null;
+
+  const nextEconomy = addCurrencies(economy, 0, STORE_FREE_DAILY_RUBIES, nowMs);
+  const nextDailyStore: DailyStoreState = {
+    ...synced,
+    freeRubyClaimed: true,
+  };
+  saveDailyStoreState(nextDailyStore);
+  return { nextEconomy, nextDailyStore };
+}
+
+export function buyStoreUpgradeTicket(
+  economy: EconomyState,
+  inventory: EquipmentInventoryState,
+  nowMs = Date.now()
+): { nextEconomy: EconomyState; nextInventory: EquipmentInventoryState } | null {
+  const nextEconomy = spendCurrencies(economy, STORE_TICKET_COIN_PRICE, 0, nowMs);
+  if (!nextEconomy) return null;
+
+  const nextInventory: EquipmentInventoryState = {
+    ...inventory,
+    upgradeTickets: inventory.upgradeTickets + 1,
+  };
+  saveEquipmentInventory(nextInventory);
+  return { nextEconomy, nextInventory };
+}
+
+export function buyDailyRandomOffer(
+  economy: EconomyState,
+  inventory: EquipmentInventoryState,
+  dailyStore: DailyStoreState,
+  entry: UnifiedEquipmentEntry,
+  nowMs = Date.now()
+): {
+  nextEconomy: EconomyState;
+  nextInventory: EquipmentInventoryState;
+  nextDailyStore: DailyStoreState;
+  isDuplicate: boolean;
+  ticketsAwarded: number;
+} | null {
+  const today = getLocalDateKey(nowMs);
+  const synced =
+    dailyStore.dateKey === today
+      ? dailyStore
+      : { dateKey: today, freeRubyClaimed: false, purchasedOfferKeys: [] };
+
+  if (synced.purchasedOfferKeys.includes(entry.key)) return null;
+
+  const nextEconomy = spendCurrencies(economy, 0, STORE_DAILY_OFFER_RUBY_PRICE, nowMs);
+  if (!nextEconomy) return null;
+
+  const currentlyOwnedLevel = getEquipmentLevel(inventory, entry.category, entry.id);
+  const isDuplicate = currentlyOwnedLevel >= 1;
+  const ticketsAwarded = isDuplicate ? DUPLICATE_TICKET_BY_RARITY[entry.rarity] : 0;
+
+  const nextBallLevels = { ...inventory.ballLevels };
+  const nextGearLevels = { ...inventory.gearLevels };
+  if (!isDuplicate) {
+    if (entry.category === 'ball') {
+      nextBallLevels[entry.id] = 1;
+    } else {
+      nextGearLevels[entry.id] = 1;
+    }
+  }
+
+  const nextInventory: EquipmentInventoryState = {
+    ...inventory,
+    ballLevels: nextBallLevels,
+    gearLevels: nextGearLevels,
+    upgradeTickets: inventory.upgradeTickets + ticketsAwarded,
+  };
+  saveEquipmentInventory(nextInventory);
+
+  const nextDailyStore: DailyStoreState = {
+    ...synced,
+    purchasedOfferKeys: [...synced.purchasedOfferKeys, entry.key],
+  };
+  saveDailyStoreState(nextDailyStore);
+
+  return {
+    nextEconomy,
+    nextInventory,
+    nextDailyStore,
+    isDuplicate,
+    ticketsAwarded,
+  };
 }
 
 /**

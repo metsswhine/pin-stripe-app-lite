@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, PlayCircle, Sparkles, Trophy, Tv, X } from 'lucide-react';
+import { Check, PlayCircle, Sparkles, Trophy, Tv } from 'lucide-react';
 import { soundFx } from '../audio/soundFx';
 import {
   RARITY_META,
@@ -144,20 +144,37 @@ export const ChestOpeningModal: React.FC<ChestOpeningModalProps> = ({
               </span>
             </div>
 
-            <div className="rounded-2xl bg-gradient-to-br from-amber-950/80 via-slate-900 to-indigo-950/80 border border-amber-400/35 p-5 space-y-3">
+            <div
+              className={`rounded-2xl bg-gradient-to-br p-5 space-y-3 border ${
+                chestId === 'silver'
+                  ? 'from-slate-800/85 via-slate-900 to-purple-950/75 border-slate-300/40'
+                  : 'from-amber-950/80 via-slate-900 to-indigo-950/80 border-amber-400/35'
+              }`}
+            >
               <div className="w-16 h-16 mx-auto flex items-center justify-center">
-                <ChestArtwork chestId="gold" className="w-16 h-14" />
+                <ChestArtwork chestId={chestId} className="w-16 h-14" />
               </div>
-              <div className="font-display font-black text-base text-amber-300 tracking-wide">
-                {adRewardTitle ?? 'GOLD CHEST SPONSORED REWARD'}
+              <div
+                className={`font-display font-black text-base tracking-wide ${
+                  chestId === 'silver' ? 'text-purple-200' : 'text-amber-300'
+                }`}
+              >
+                {adRewardTitle ??
+                  (chestId === 'silver'
+                    ? 'SILVER CHEST SPONSORED REWARD'
+                    : 'GOLD CHEST SPONSORED REWARD')}
               </div>
               <p className="text-xs text-slate-300 leading-relaxed">
-                広告の視聴を最後まで完了すると「ゴールド宝箱」を1回開封できます。途中キャンセルでは報酬は付与されません。
+                広告の視聴を最後まで完了すると「{chestTitle}」を1回開封できます。途中キャンセルでは報酬は付与されません。
               </p>
 
               <div className="h-2 rounded-full bg-slate-800 overflow-hidden mt-2">
                 <div
-                  className="h-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-700"
+                  className={`h-full transition-all duration-700 ${
+                    chestId === 'silver'
+                      ? 'bg-gradient-to-r from-purple-400 to-cyan-400'
+                      : 'bg-gradient-to-r from-amber-400 to-emerald-400'
+                  }`}
                   style={{ width: `${((4 - adSecondsLeft) / 4) * 100}%` }}
                 />
               </div>
@@ -168,7 +185,11 @@ export const ChestOpeningModal: React.FC<ChestOpeningModalProps> = ({
                 type="button"
                 disabled={adSecondsLeft > 0}
                 onClick={handleCompleteAdAndOpen}
-                className="w-full min-h-[48px] rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 hover:from-amber-200 hover:to-amber-500 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 text-slate-950 font-black text-sm shadow-[0_4px_0_#92400E] disabled:shadow-none flex items-center justify-center gap-2 cursor-pointer"
+                className={`w-full min-h-[48px] rounded-2xl disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 font-black text-sm disabled:shadow-none flex items-center justify-center gap-2 cursor-pointer ${
+                  chestId === 'silver'
+                    ? 'bg-gradient-to-b from-purple-300 via-fuchsia-400 to-purple-600 hover:from-purple-200 hover:to-purple-500 text-slate-950 shadow-[0_4px_0_#581C87]'
+                    : 'bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 hover:from-amber-200 hover:to-amber-500 text-slate-950 shadow-[0_4px_0_#92400E]'
+                }`}
               >
                 {adSecondsLeft > 0 ? (
                   <>
@@ -178,7 +199,7 @@ export const ChestOpeningModal: React.FC<ChestOpeningModalProps> = ({
                 ) : (
                   <>
                     <Tv className="w-4 h-4" />
-                    <span>視聴完了 · ゴールド宝箱を開封する！</span>
+                    <span>視聴完了 · {chestTitle}を開封する！</span>
                   </>
                 )}
               </button>
@@ -283,18 +304,6 @@ export const ChestOpeningModal: React.FC<ChestOpeningModalProps> = ({
                   {rarityMeta.shortLabel} · {CATEGORY_LABELS[activeResult.entry.category]}
                 </div>
               </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  soundFx.playTap();
-                  onClose();
-                }}
-                aria-label="閉じる"
-                className="min-h-[38px] min-w-[38px] rounded-xl bg-slate-800/90 hover:bg-slate-700 flex items-center justify-center text-slate-300 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
             </div>
 
             {/* Status Banner: NEW or Duplicate Ticket Conversion */}

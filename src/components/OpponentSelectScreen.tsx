@@ -1,17 +1,19 @@
 import React, { useState } from 'react';
 import { ArrowLeft, Check, Globe2, Lock, Swords } from 'lucide-react';
 import { RIVAL_TEAMS, TEAM_SLOTS_30, WORLD_MAP_IMAGE } from '../data/pins';
+import { isTeamSkinUnlocked } from '../data/tournament';
 import { soundFx } from '../audio/soundFx';
 import { getCrestChromaMode, useCutoutImage } from '../utils/chromaKey';
 import { OpponentTeam } from '../types/game';
 
 interface OpponentSelectScreenProps {
   initialTeamId: string;
+  unlockedTeamIds: string[];
   onConfirmTeam: (team: OpponentTeam) => void;
   onBack: () => void;
 }
 
-const TeamCrestThumb: React.FC<{ team: OpponentTeam }> = ({ team }) => {
+const TeamCrestThumb: React.FC<{ team: OpponentTeam; unlocked: boolean }> = ({ team, unlocked }) => {
   const chromaMode = getCrestChromaMode(team.crestChroma);
   const cutout = useCutoutImage(
     chromaMode ? team.crestImage : undefined,
@@ -27,9 +29,11 @@ const TeamCrestThumb: React.FC<{ team: OpponentTeam }> = ({ team }) => {
     >
       <img
         src={src}
-        alt={team.name}
+        alt={unlocked ? team.name : 'SECRET TEAM'}
         referrerPolicy="no-referrer"
-        className={chromaMode ? 'h-full w-auto max-w-none' : 'w-full h-full object-cover'}
+        className={`${
+          chromaMode ? 'w-full h-full object-contain p-0.5' : 'w-full h-full object-cover'
+        } ${unlocked ? '' : 'brightness-0 opacity-20'}`}
       />
     </div>
   );
@@ -37,16 +41,26 @@ const TeamCrestThumb: React.FC<{ team: OpponentTeam }> = ({ team }) => {
 
 export const OpponentSelectScreen: React.FC<OpponentSelectScreenProps> = ({
   initialTeamId,
+  unlockedTeamIds,
   onConfirmTeam,
   onBack,
 }) => {
   const [selectedSlot, setSelectedSlot] = useState<number>(() => {
     const found = RIVAL_TEAMS.find((t) => t.id === initialTeamId);
-    return found ? found.slotNumber : 1;
+    if (found && isTeamSkinUnlocked(found, unlockedTeamIds)) {
+      return found.slotNumber;
+    }
+    return 1;
   });
 
   const activeSlotObj = TEAM_SLOTS_30.find((s) => s.slotNumber === selectedSlot);
   const selectedTeam = activeSlotObj?.team ?? null;
+  const selectedTeamUnlocked = selectedTeam
+    ? isTeamSkinUnlocked(selectedTeam, unlockedTeamIds)
+    : false;
+  const unlockedTeamsCount = RIVAL_TEAMS.filter((t) =>
+    isTeamSkinUnlocked(t, unlockedTeamIds)
+  ).length;
 
   const selectedChromaMode = selectedTeam
     ? getCrestChromaMode(selectedTeam.crestChroma)
@@ -103,7 +117,7 @@ export const OpponentSelectScreen: React.FC<OpponentSelectScreenProps> = ({
         <div className="absolute inset-0 bg-gradient-to-t from-[#090F1D] via-[#090F1D]/45 to-slate-950/70" />
 
         {/* Map Target Beacon */}
-        {selectedTeam && (
+        {selectedTeam && selectedTeamUnlocked && (
           <div
             className="absolute z-[2] -translate-x-1/2 -translate-y-1/2 pointer-events-none"
             style={{ left: `${selectedTeam.mapX}%`, top: `${selectedTeam.mapY}%` }}
@@ -117,7 +131,7 @@ export const OpponentSelectScreen: React.FC<OpponentSelectScreenProps> = ({
         )}
 
         {/* Layer 1: Large Fighting-Game Team Character / Emblem Behind Foreground Icon & Info */}
-        {selectedTeam && selectedVisualSrc && (
+        {selectedTeam && selectedTeamUnlocked && selectedVisualSrc && (
           <div className="absolute inset-0 z-[4] pointer-events-none overflow-hidden">
             <img
               src={selectedVisualSrc}
@@ -140,17 +154,27 @@ export const OpponentSelectScreen: React.FC<OpponentSelectScreenProps> = ({
               <div className="relative w-20 h-20 sm:w-22 sm:h-22 rounded-2xl overflow-hidden border-2 border-white/35 shadow-[0_8px_24px_rgba(0,0,0,0.75)] bg-slate-900/80 flex items-center justify-center shrink-0">
                 <img
                   src={selectedVisualSrc ?? selectedTeam.crestImage}
-                  alt={selectedTeam.name}
+                  alt={selectedTeamUnlocked ? selectedTeam.name : 'SECRET TEAM'}
                   referrerPolicy="no-referrer"
-                  className={
+                  className={`${
                     selectedChromaMode
-                      ? 'h-full w-auto max-w-none'
+                      ? 'w-full h-full object-contain p-0.5'
                       : 'w-full h-full object-cover'
-                  }
+                  } ${selectedTeamUnlocked ? '' : 'brightness-0 opacity-20'}`}
                 />
+                {!selectedTeamUnlocked && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/55">
+                    <Lock className="w-6 h-6 text-slate-300" />
+                    <span className="font-display font-black text-[9px] tracking-wider text-slate-300 mt-0.5">
+                      SECRET
+                    </span>
+                  </div>
+                )}
                 <div
                   className="absolute inset-x-0 bottom-0 h-1"
-                  style={{ backgroundColor: selectedTeam.accentColor }}
+                  style={{
+                    backgroundColor: selectedTeamUnlocked ? selectedTeam.accentColor : '#475569',
+                  }}
                 />
               </div>
 
@@ -158,14 +182,18 @@ export const OpponentSelectScreen: React.FC<OpponentSelectScreenProps> = ({
                 <div className="flex items-center gap-1.5 text-[10px] font-display font-bold tracking-wider text-sky-300">
                   <Globe2 className="w-3 h-3 shrink-0 drop-shadow" />
                   <span className="truncate">
-                    {selectedTeam.country} · {selectedTeam.city}
+                    {selectedTeamUnlocked
+                      ? `${selectedTeam.country} · ${selectedTeam.city}`
+                      : 'SECRET · TOURNAMENT UNLOCK'}
                   </span>
                 </div>
                 <h2 className="font-display text-lg sm:text-xl font-black text-white leading-tight mt-0.5 truncate">
-                  {selectedTeam.name}
+                  {selectedTeamUnlocked ? selectedTeam.name : 'SECRET TEAM'}
                 </h2>
                 <p className="text-[11px] font-bold text-amber-300 mt-0.5 truncate">
-                  {selectedTeam.styleTag}
+                  {selectedTeamUnlocked
+                    ? selectedTeam.styleTag
+                    : 'トーナメント大会で対戦すると解放されます'}
                 </p>
 
                 <div className="mt-2 space-y-1.5 text-[10px] font-display font-bold tabular-nums w-full">
@@ -174,7 +202,9 @@ export const OpponentSelectScreen: React.FC<OpponentSelectScreenProps> = ({
                     <div className="flex-1 min-w-0 h-1.5 bg-slate-900/75 rounded-full overflow-hidden ring-1 ring-white/15">
                       <div
                         className="h-full bg-sky-400 rounded-full"
-                        style={{ width: `${selectedTeam.attackRating * 10}%` }}
+                        style={{
+                          width: `${selectedTeamUnlocked ? selectedTeam.attackRating * 10 : 0}%`,
+                        }}
                       />
                     </div>
                   </div>
@@ -183,7 +213,9 @@ export const OpponentSelectScreen: React.FC<OpponentSelectScreenProps> = ({
                     <div className="flex-1 min-w-0 h-1.5 bg-slate-900/75 rounded-full overflow-hidden ring-1 ring-white/15">
                       <div
                         className="h-full bg-emerald-400 rounded-full"
-                        style={{ width: `${selectedTeam.defenseRating * 10}%` }}
+                        style={{
+                          width: `${selectedTeamUnlocked ? selectedTeam.defenseRating * 10 : 0}%`,
+                        }}
                       />
                     </div>
                   </div>
@@ -192,7 +224,9 @@ export const OpponentSelectScreen: React.FC<OpponentSelectScreenProps> = ({
                     <div className="flex-1 min-w-0 h-1.5 bg-slate-900/75 rounded-full overflow-hidden ring-1 ring-white/15">
                       <div
                         className="h-full bg-purple-400 rounded-full"
-                        style={{ width: `${selectedTeam.curveRating * 10}%` }}
+                        style={{
+                          width: `${selectedTeamUnlocked ? selectedTeam.curveRating * 10 : 0}%`,
+                        }}
                       />
                     </div>
                   </div>
@@ -219,13 +253,16 @@ export const OpponentSelectScreen: React.FC<OpponentSelectScreenProps> = ({
       <div className="flex-1 overflow-y-auto p-3 bg-[#0D1528]">
         <div className="flex items-center justify-between text-[11px] font-bold text-slate-400 mb-2 px-0.5">
           <span>WORLD RIVAL SELECT（全30枠）</span>
-          <span className="text-sky-400">現在 {RIVAL_TEAMS.length}チーム参戦中</span>
+          <span className="text-sky-400">
+            解放 {unlockedTeamsCount}/{RIVAL_TEAMS.length}チーム
+          </span>
         </div>
 
         <div className="grid grid-cols-6 gap-1.5">
           {TEAM_SLOTS_30.map((slot) => {
             const isSelected = slot.slotNumber === selectedSlot;
             const team = slot.team;
+            const isUnlocked = team ? isTeamSkinUnlocked(team, unlockedTeamIds) : false;
 
             return (
               <button
@@ -238,14 +275,24 @@ export const OpponentSelectScreen: React.FC<OpponentSelectScreenProps> = ({
                 className={`relative aspect-square rounded-xl overflow-hidden border transition-all cursor-pointer flex items-center justify-center ${
                   isSelected
                     ? 'border-sky-400 ring-2 ring-sky-400/50 scale-[1.03] z-10 shadow-lg'
-                    : team
+                    : team && isUnlocked
                     ? 'border-slate-600 hover:border-slate-400 bg-slate-800'
+                    : team
+                    ? 'border-slate-800 bg-slate-950/90 hover:border-slate-600'
                     : 'border-slate-800 bg-slate-900/70 opacity-65 hover:opacity-90'
                 }`}
               >
                 {team ? (
                   <>
-                    <TeamCrestThumb team={team} />
+                    <TeamCrestThumb team={team} unlocked={isUnlocked} />
+                    {!isUnlocked && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/45 pointer-events-none">
+                        <Lock className="w-3.5 h-3.5 text-slate-300" />
+                        <span className="font-display font-black text-[7px] tracking-wider text-slate-300 mt-0.5">
+                          SECRET
+                        </span>
+                      </div>
+                    )}
                     <span className="absolute top-0.5 left-0.5 px-1 rounded bg-slate-950/80 font-display text-[9px] font-black text-white tabular-nums">
                       {String(slot.slotNumber).padStart(2, '0')}
                     </span>
@@ -273,16 +320,26 @@ export const OpponentSelectScreen: React.FC<OpponentSelectScreenProps> = ({
       <div className="p-3 bg-slate-950 border-t border-slate-800 shrink-0">
         <button
           type="button"
-          disabled={!selectedTeam}
+          disabled={!selectedTeam || !selectedTeamUnlocked}
           onClick={() => {
-            if (!selectedTeam) return;
+            if (!selectedTeam || !selectedTeamUnlocked) return;
             soundFx.playSnap();
             onConfirmTeam(selectedTeam);
           }}
           className="w-full min-h-[54px] rounded-2xl bg-gradient-to-b from-blue-500 to-blue-700 hover:from-blue-400 hover:to-blue-600 disabled:from-slate-800 disabled:to-slate-800 disabled:text-slate-500 text-white font-bold text-base shadow-[0_4px_0_#1E3A8A] disabled:shadow-none active:translate-y-[2px] flex items-center justify-center gap-2 transition-all cursor-pointer"
         >
-          <Swords className="w-5 h-5" />
-          <span>{selectedTeam ? `対戦チーム決定（${selectedTeam.name}）` : '参戦チームを選択してください'}</span>
+          {selectedTeam && !selectedTeamUnlocked ? (
+            <Lock className="w-5 h-5" />
+          ) : (
+            <Swords className="w-5 h-5" />
+          )}
+          <span className="truncate">
+            {!selectedTeam
+              ? '参戦チームを選択してください'
+              : selectedTeamUnlocked
+              ? `対戦チーム決定（${selectedTeam.name}）`
+              : 'トーナメントで対戦すると解放（SECRET）'}
+          </span>
         </button>
       </div>
     </div>

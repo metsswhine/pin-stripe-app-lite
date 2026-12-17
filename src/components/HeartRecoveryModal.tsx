@@ -3,8 +3,8 @@ import { Gem, Heart, PlayCircle, ShoppingBag, Tv, X } from 'lucide-react';
 import { soundFx } from '../audio/soundFx';
 import {
   MAX_HEARTS,
-  RUBY_HEART_REFILL_COST,
   formatCountdownMMSS,
+  getRubyHeartRefillCost,
 } from '../data/progression';
 import { EconomyState } from '../types/game';
 
@@ -40,7 +40,8 @@ export const HeartRecoveryModal: React.FC<HeartRecoveryModalProps> = ({
 
   const isZero = economy.hearts <= 0;
   const isFull = economy.hearts >= MAX_HEARTS;
-  const canAffordRuby = !isFull && economy.rubies >= RUBY_HEART_REFILL_COST;
+  const rubyCost = getRubyHeartRefillCost(economy.hearts);
+  const canAffordRuby = !isFull && rubyCost > 0 && economy.rubies >= rubyCost;
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4">
@@ -187,7 +188,7 @@ export const HeartRecoveryModal: React.FC<HeartRecoveryModalProps> = ({
                 </span>
               </button>
 
-              {/* Ruby Full Recovery (always available if < 7 & Rubies >= 10) */}
+              {/* Ruby Full Recovery (3 rubies per missing heart) */}
               <button
                 type="button"
                 disabled={!canAffordRuby}
@@ -203,7 +204,7 @@ export const HeartRecoveryModal: React.FC<HeartRecoveryModalProps> = ({
                   <span>ルビーで全回復（7/7）</span>
                 </span>
                 <span className="font-display font-black text-xs tabular-nums">
-                  {RUBY_HEART_REFILL_COST} ルビー（所持 {economy.rubies}）
+                  {isFull ? '満タン' : `${rubyCost} ルビー（所持 ${economy.rubies}）`}
                 </span>
               </button>
 
@@ -218,7 +219,7 @@ export const HeartRecoveryModal: React.FC<HeartRecoveryModalProps> = ({
                   className="w-full min-h-[44px] rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <ShoppingBag className="w-4 h-4 text-sky-400" />
-                  <span>ストアで回復・デイリー報酬を確認</span>
+                  <span>ストアでショップ・宝箱を確認</span>
                 </button>
               )}
             </div>

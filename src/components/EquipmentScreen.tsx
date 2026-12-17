@@ -731,7 +731,7 @@ export const EquipmentScreen: React.FC<EquipmentScreenProps> = ({
                   <p className="text-xs text-slate-300 leading-relaxed">
                     {owned
                       ? selectedEntry.description
-                      : 'ストアの宝箱（ノーマル・シルバー・ゴールド）やトーナメント優勝で獲得すると詳細と能力が解放されます！'}
+                      : 'ストアの宝箱（シルバー・ゴールド）やデイリー報酬、トーナメント優勝で獲得すると詳細と能力が解放されます！'}
                   </p>
                 </div>
 

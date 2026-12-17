@@ -17,6 +17,8 @@ import { chooseCpuFormation, computeCpuShot } from './ai/cpuAI';
 import { soundFx } from './audio/soundFx';
 import { BowlingLaneCanvas } from './components/BowlingLaneCanvas';
 import { ChestOpeningModal } from './components/ChestOpeningModal';
+import { CustomPinSaveModal } from './components/CustomPinSaveModal';
+import { DailyRewardModal } from './components/DailyRewardModal';
 import { EquipmentScreen } from './components/EquipmentScreen';
 import { FormationEditor } from './components/FormationEditor';
 import { HeartRecoveryModal } from './components/HeartRecoveryModal';
@@ -36,6 +38,7 @@ import { TournamentCeremonyTitle } from './components/TournamentCeremonyTitle';
 import { TournamentPlayerCreator } from './components/TournamentPlayerCreator';
 import { TournamentRewardScreen } from './components/TournamentRewardScreen';
 import { TournamentScreen } from './components/TournamentScreen';
+import { WelcomeGiftModal } from './components/WelcomeGiftModal';
 import {
   PLAYER_PINS,
   RIVAL_TEAMS,
@@ -45,20 +48,27 @@ import {
   loadTeamSetupFromStorage,
 } from './data/pins';
 import {
-  STORE_CHESTS,
   addCurrencies,
   addPendingTournamentGoldChest,
   applyHeartRegen,
+  buyDailyRandomOffer,
+  buyStoreUpgradeTicket,
   calculateMatchReward,
   canClaimDailyReward,
   claimDailyReward,
+  claimStoreFreeRubies,
+  claimWelcomeGift,
   computePlayerEquipStats,
   consumeHeart,
+  getDailyRandomShopOffers,
+  getLocalDateKey,
   getNextHeartCountdownSec,
   isEquipmentOwned,
+  loadDailyStoreState,
   loadEconomyState,
   loadEquipmentInventory,
   loadEquippedLoadout,
+  loadWelcomeGiftClaimed,
   openChestRoll,
   openPendingTournamentGoldChest,
   refillHeartsByAd,
@@ -110,6 +120,7 @@ import {
   SimulationState,
   TeamSide,
   TournamentState,
+  UnifiedEquipmentEntry,
 } from './types/game';
 
 function createInitialRounds(): RoundScore[] {
@@ -195,6 +206,13 @@ export default function App() {
   );
 
   const [economy, setEconomy] = useState<EconomyState>(() => loadEconomyState());
+  const [dailyStore, setDailyStore] = useState(() => loadDailyStoreState());
+  const [welcomeGiftClaimed, setWelcomeGiftClaimed] = useState<boolean>(() =>
+    loadWelcomeGiftClaimed()
+  );
+  const [welcomeGiftModalOpen, setWelcomeGiftModalOpen] = useState<boolean>(false);
+  const [dailyRewardModalOpen, setDailyRewardModalOpen] = useState<boolean>(false);
+  const [dailyModalDismissedDate, setDailyModalDismissedDate] = useState<string | null>(null);
   const [nextHeartSec, setNextHeartSec] = useState<number>(() =>
     getNextHeartCountdownSec(loadEconomyState())
   );
@@ -206,6 +224,12 @@ export default function App() {
     mode: 'AD_WATCH' | 'OPEN_RESULT';
     result: ChestOpenResult | null;
     adRewardTitle?: string;
+  } | null>(null);
+  const [customPinSaveModal, setCustomPinSaveModal] = useState<{
+    customPin: PinProfile;
+    achievedRound: number;
+    mode: 'POST_DEFEAT' | 'POST_CHAMPION';
+    source: 'MATCH_END_DEFEAT' | 'MATCH_END_CHAMPION_EXIT' | 'CHAMPION_BRACKET';
   } | null>(null);
   const [equipmentReturnPhase, setEquipmentReturnPhase] = useState<GamePhase>('TITLE');
   const [lastMatchReward, setLastMatchReward] = useState<MatchRewardResult | null>(null);
@@ -256,7 +280,54 @@ export default function App() {
     () => computePlayerEquipStats(loadout, inventory),
     [loadout, inventory]
   );
+  const todayDateKey = getLocalDateKey();
+  const dailyOffers = useMemo(() => getDailyRandomShopOffers(), [todayDateKey]);
   const hasClaimableDaily = useMemo(() => canClaimDailyReward(economy), [economy]);
+
+  useEffect(() => {
+    if (phase !== 'TITLE') return;
+    if (!welcomeGiftClaimed) {
+      setWelcomeGiftModalOpen(true);
+      return;
+    }
+    if (
+      !welcomeGiftModalOpen &&
+      hasClaimableDaily &&
+      dailyModalDismissedDate !== todayDateKey
+    ) {
+      setDailyRewardModalOpen(true);
+    }
+  }, [
+    phase,
+    welcomeGiftClaimed,
+    welcomeGiftModalOpen,
+    hasClaimableDaily,
+    dailyModalDismissedDate,
+    todayDateKey,
+  ]);
+
+  useEffect(() => {
+    if (phase === 'STORE') {
+      setDailyStore(loadDailyStoreState());
+    }
+  }, [phase]);
+
+  useEffect(() => {
+    if (
+      phase === 'TOURNAMENT_BRACKET' &&
+      tournamentState &&
+      tournamentState.currentMatch >= 6 &&
+      !tournamentState.pinSaveDecisionMade &&
+      !customPinSaveModal
+    ) {
+      setCustomPinSaveModal({
+        customPin: tournamentState.customPin,
+        achievedRound: 6,
+        mode: 'POST_CHAMPION',
+        source: 'CHAMPION_BRACKET',
+      });
+    }
+  }, [phase, tournamentState, customPinSaveModal]);
   const activeStage = useMemo(() => getStageById(selectedStageId), [selectedStageId]);
   const activePlayerPins = useMemo(
     () => (matchMode === 'TOURNAMENT' && tournamentState ? tournamentState.activePins : trainingPins),
@@ -416,34 +487,29 @@ export default function App() {
     [inventory]
   );
 
-  const handleBuyChest = useCallback(
-    (chestId: 'normal' | 'silver') => {
-      const def = STORE_CHESTS.find((c) => c.id === chestId);
-      if (!def || !def.priceAmount) return;
-      const coinsCost = def.currency === 'COIN' ? def.priceAmount : 0;
-      const rubiesCost = def.currency === 'RUBY' ? def.priceAmount : 0;
-      const nextEconomy = spendCurrencies(economy, coinsCost, rubiesCost);
-      if (!nextEconomy) return;
-      setEconomy(nextEconomy);
+  const handleBuySilverChest = useCallback(() => {
+    const nextEconomy = spendCurrencies(economy, 0, 50);
+    if (!nextEconomy) return;
+    setEconomy(nextEconomy);
 
-      const source = chestId === 'normal' ? 'STORE_COIN' : 'STORE_RUBY';
-      const { nextInventory, result } = openChestRoll(inventory, chestId, source);
-      setInventory(nextInventory);
-      setChestModal({
-        chestId,
-        mode: 'OPEN_RESULT',
-        result,
-      });
-    },
-    [economy, inventory]
-  );
-
-  const handleWatchAdForGoldChest = useCallback(() => {
+    const { nextInventory, result } = openChestRoll(inventory, 'silver', 'STORE_RUBY');
+    setInventory(nextInventory);
     setChestModal({
-      chestId: 'gold',
+      chestId: 'silver',
+      mode: 'OPEN_RESULT',
+      result,
+    });
+  }, [economy, inventory]);
+
+  const handleWatchAdForChest = useCallback((chestId: 'silver' | 'gold') => {
+    setChestModal({
+      chestId,
       mode: 'AD_WATCH',
       result: null,
-      adRewardTitle: 'GOLD CHEST SPONSORED REWARD',
+      adRewardTitle:
+        chestId === 'silver'
+          ? 'SILVER CHEST SPONSORED REWARD'
+          : 'GOLD CHEST SPONSORED REWARD',
     });
   }, []);
 
@@ -458,11 +524,10 @@ export default function App() {
     });
   }, [inventory]);
 
-  const handleEquipChestResult = useCallback(
-    (res: ChestOpenResult) => {
-      if (res.entry.category === 'ball') {
-        const nextBallId = res.entry.id as BallTypeId;
-        if (!isEquipmentOwned(inventory, 'ball', nextBallId)) return;
+  const handleEquipObtainedEntry = useCallback(
+    (entry: UnifiedEquipmentEntry) => {
+      if (entry.category === 'ball') {
+        const nextBallId = entry.id as BallTypeId;
         updateEquippedBall(nextBallId);
         if (tournamentState && matchMode === 'TOURNAMENT') {
           const nextState: TournamentState = { ...tournamentState, ballId: nextBallId };
@@ -470,10 +535,21 @@ export default function App() {
           setTournamentState(nextState);
         }
       } else {
-        updateEquippedGear(res.entry.category, res.entry.id);
+        updateEquippedGear(entry.category, entry.id);
       }
     },
-    [inventory, matchMode, tournamentState, updateEquippedBall, updateEquippedGear]
+    [matchMode, tournamentState, updateEquippedBall, updateEquippedGear]
+  );
+
+  const handleEquipChestResult = useCallback(
+    (res: ChestOpenResult) => {
+      if (res.entry.category === 'ball') {
+        const nextBallId = res.entry.id as BallTypeId;
+        if (!isEquipmentOwned(inventory, 'ball', nextBallId)) return;
+      }
+      handleEquipObtainedEntry(res.entry);
+    },
+    [handleEquipObtainedEntry, inventory]
   );
 
   const openEquipmentScreen = useCallback((returnTo: GamePhase) => {
@@ -1412,7 +1488,6 @@ export default function App() {
         <TitleScreen
           economy={economy}
           nextHeartSec={nextHeartSec}
-          hasClaimableDaily={hasClaimableDaily}
           onStartTraining={handleEnterTrainingSelect}
           onOpenTournament={() => setPhase('TOURNAMENT')}
           onOpenEquipment={() => openEquipmentScreen('TITLE')}
@@ -1461,12 +1536,33 @@ export default function App() {
         <StoreScreen
           economy={economy}
           inventory={inventory}
+          dailyStore={dailyStore}
+          dailyOffers={dailyOffers}
           nextHeartSec={nextHeartSec}
-          onClaimDaily={() => {
-            const res = claimDailyReward(economy);
+          onClaimStoreFreeRubies={() => {
+            const res = claimStoreFreeRubies(economy, dailyStore);
+            if (!res) return false;
+            setEconomy(res.nextEconomy);
+            setDailyStore(res.nextDailyStore);
+            return true;
+          }}
+          onBuyUpgradeTicket={() => {
+            const res = buyStoreUpgradeTicket(economy, inventory);
+            if (!res) return false;
+            setEconomy(res.nextEconomy);
+            setInventory(res.nextInventory);
+            return true;
+          }}
+          onBuyDailyOffer={(entry) => {
+            const res = buyDailyRandomOffer(economy, inventory, dailyStore, entry);
             if (!res) return null;
-            setEconomy(res.nextState);
-            return res.reward;
+            setEconomy(res.nextEconomy);
+            setInventory(res.nextInventory);
+            setDailyStore(res.nextDailyStore);
+            return {
+              isDuplicate: res.isDuplicate,
+              ticketsAwarded: res.ticketsAwarded,
+            };
           }}
           onRefillHeartsByRuby={() => {
             const next = refillHeartsByRuby(economy);
@@ -1476,9 +1572,9 @@ export default function App() {
             return true;
           }}
           onOpenHeartRecovery={() => setHeartModalBlockedLabel(null)}
-          onBuyChest={handleBuyChest}
-          onWatchAdForGoldChest={handleWatchAdForGoldChest}
-          onOpenPendingTournamentGoldChest={handleOpenPendingTournamentGoldChest}
+          onBuySilverChest={handleBuySilverChest}
+          onWatchAdForChest={handleWatchAdForChest}
+          onOpenGoldChestWithKey={handleOpenPendingTournamentGoldChest}
           onBack={() => setPhase('TITLE')}
         />
       )}
@@ -1596,16 +1692,6 @@ export default function App() {
               : [...tournamentState.defeatedTeamIds, defeatedId];
             const nextCandidates =
               nextMatch <= 5 ? getCandidatesForMatch(nextMatch, nextDefeated) : [];
-            let savedGraduatedId = tournamentState.savedGraduatedPlayerId ?? null;
-            if (tournamentState.currentMatch >= 4) {
-              const { savedEntry, allSaved } = saveGraduatedCustomPlayer(
-                nextCustomPin,
-                nextMatch,
-                savedGraduatedId
-              );
-              savedGraduatedId = savedEntry.id;
-              setSavedCustomPlayers(allSaved);
-            }
             const nextState: TournamentState = {
               ...tournamentState,
               customPin: nextCustomPin,
@@ -1618,11 +1704,20 @@ export default function App() {
               currentMatch: nextMatch,
               isEliminated: false,
               isChampion: nextMatch >= 6 ? true : tournamentState.isChampion,
-              savedGraduatedPlayerId: savedGraduatedId,
+              savedGraduatedPlayerId: tournamentState.savedGraduatedPlayerId ?? null,
+              pinSaveDecisionMade: tournamentState.pinSaveDecisionMade ?? false,
             };
             saveTournamentState(nextState);
             setTournamentState(nextState);
             setPhase('TOURNAMENT_BRACKET');
+            if (nextMatch >= 6 && !nextState.pinSaveDecisionMade) {
+              setCustomPinSaveModal({
+                customPin: nextCustomPin,
+                achievedRound: 6,
+                mode: 'POST_CHAMPION',
+                source: 'CHAMPION_BRACKET',
+              });
+            }
           }}
         />
       )}
@@ -1637,6 +1732,7 @@ export default function App() {
       {phase === 'TEAM_SELECT' && (
         <OpponentSelectScreen
           initialTeamId={selectedOpponent.id}
+          unlockedTeamIds={unlockedTeamIds}
           onConfirmTeam={handleOpponentConfirmed}
           onBack={() => setPhase('TITLE')}
         />
@@ -1754,16 +1850,6 @@ export default function App() {
           onOpenTournamentGoldChest={handleOpenPendingTournamentGoldChest}
           onTournamentProceed={() => {
             if (matchOutcome.winner === 'PLAYER' && tournamentState) {
-              let savedGraduatedId = tournamentState.savedGraduatedPlayerId ?? null;
-              if (tournamentState.currentMatch === 4) {
-                const { savedEntry, allSaved } = saveGraduatedCustomPlayer(
-                  tournamentState.customPin,
-                  5,
-                  savedGraduatedId
-                );
-                savedGraduatedId = savedEntry.id;
-                setSavedCustomPlayers(allSaved);
-              }
               const nextState: TournamentState = {
                 ...tournamentState,
                 upgradePoints:
@@ -1772,7 +1858,6 @@ export default function App() {
                     : TOURNAMENT_POINTS_PER_WIN,
                 pendingDraftTeamId: selectedOpponent.id,
                 isEliminated: false,
-                savedGraduatedPlayerId: savedGraduatedId,
               };
               saveTournamentState(nextState);
               setTournamentState(nextState);
@@ -1783,6 +1868,19 @@ export default function App() {
           }}
           onTournamentRetry={() => handleSelectTournamentOpponent(selectedOpponent)}
           onTournamentGameOverExit={() => {
+            if (
+              tournamentState &&
+              tournamentState.currentMatch >= 4 &&
+              !tournamentState.pinSaveDecisionMade
+            ) {
+              setCustomPinSaveModal({
+                customPin: tournamentState.customPin,
+                achievedRound: tournamentState.currentMatch,
+                mode: 'POST_DEFEAT',
+                source: 'MATCH_END_DEFEAT',
+              });
+              return;
+            }
             clearTournamentState();
             setTournamentState(null);
             setMatchMode('TRAINING');
@@ -1791,6 +1889,21 @@ export default function App() {
           onPlayAgain={handleEnterTrainingSelect}
           onBackToTitle={() => {
             soundFx.playTap();
+            if (
+              matchMode === 'TOURNAMENT' &&
+              tournamentState &&
+              tournamentState.currentMatch === 5 &&
+              matchOutcome.winner === 'PLAYER' &&
+              !tournamentState.pinSaveDecisionMade
+            ) {
+              setCustomPinSaveModal({
+                customPin: tournamentState.customPin,
+                achievedRound: 6,
+                mode: 'POST_CHAMPION',
+                source: 'MATCH_END_CHAMPION_EXIT',
+              });
+              return;
+            }
             setMatchMode('TRAINING');
             setPhase('TITLE');
           }}
@@ -2556,12 +2669,117 @@ export default function App() {
           result={chestModal.result}
           adRewardTitle={chestModal.adRewardTitle}
           onAdCompleted={() => {
-            const { nextInventory, result } = openChestRoll(inventory, 'gold', 'STORE_AD');
+            const { nextInventory, result } = openChestRoll(
+              inventory,
+              chestModal.chestId,
+              'STORE_AD'
+            );
             setInventory(nextInventory);
             return result;
           }}
           onEquipObtained={handleEquipChestResult}
           onClose={() => setChestModal(null)}
+        />
+      )}
+
+      {customPinSaveModal && (
+        <CustomPinSaveModal
+          customPin={customPinSaveModal.customPin}
+          achievedRound={customPinSaveModal.achievedRound}
+          mode={customPinSaveModal.mode}
+          onSavePlayer={() => {
+            const { savedEntry, allSaved } = saveGraduatedCustomPlayer(
+              customPinSaveModal.customPin,
+              customPinSaveModal.achievedRound,
+              tournamentState?.savedGraduatedPlayerId
+            );
+            setSavedCustomPlayers(allSaved);
+            if (tournamentState) {
+              const updated: TournamentState = {
+                ...tournamentState,
+                savedGraduatedPlayerId: savedEntry.id,
+                pinSaveDecisionMade: true,
+              };
+              if (customPinSaveModal.mode === 'POST_CHAMPION') {
+                saveTournamentState(updated);
+              }
+              setTournamentState(updated);
+            }
+          }}
+          onSkipSave={() => {
+            if (tournamentState) {
+              const updated: TournamentState = {
+                ...tournamentState,
+                pinSaveDecisionMade: true,
+              };
+              if (customPinSaveModal.mode === 'POST_CHAMPION') {
+                saveTournamentState(updated);
+              }
+              setTournamentState(updated);
+            }
+          }}
+          onGoHome={() => {
+            if (customPinSaveModal.mode === 'POST_DEFEAT') {
+              clearTournamentState();
+              setTournamentState(null);
+            }
+            setCustomPinSaveModal(null);
+            setMatchMode('TRAINING');
+            setPhase('TITLE');
+          }}
+          onRestartTournament={() => {
+            setCustomPinSaveModal(null);
+            const regened = applyHeartRegen(economy);
+            clearTournamentState();
+            setTournamentState(null);
+            if (regened.hearts <= 0) {
+              setMatchMode('TRAINING');
+              setPhase('TITLE');
+              setHeartModalBlockedLabel('トーナメント大会');
+              return;
+            }
+            setPhase('TOURNAMENT_CREATE');
+          }}
+          onContinueChampion={
+            customPinSaveModal.source === 'CHAMPION_BRACKET'
+              ? () => setCustomPinSaveModal(null)
+              : undefined
+          }
+        />
+      )}
+
+      {welcomeGiftModalOpen && (
+        <WelcomeGiftModal
+          onClaim={() => {
+            const res = claimWelcomeGift(inventory);
+            setInventory(res.nextInventory);
+            setWelcomeGiftClaimed(true);
+            return {
+              entry: res.entry,
+              isDuplicate: res.isDuplicate,
+              ticketsAwarded: res.ticketsAwarded,
+            };
+          }}
+          onEquipObtained={handleEquipObtainedEntry}
+          onClose={() => setWelcomeGiftModalOpen(false)}
+        />
+      )}
+
+      {dailyRewardModalOpen && !welcomeGiftModalOpen && (
+        <DailyRewardModal
+          economy={economy}
+          onClaim={() => {
+            const res = claimDailyReward(economy, inventory);
+            if (!res) return null;
+            setEconomy(res.nextState);
+            setInventory(res.nextInventory);
+            return res;
+          }}
+          onEquipObtained={handleEquipObtainedEntry}
+          onClose={() => {
+            setDailyRewardModalOpen(false);
+            setDailyModalDismissedDate(todayDateKey);
+          }}
         />
       )}
 

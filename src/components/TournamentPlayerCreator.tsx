@@ -54,7 +54,7 @@ const TeamSkinCard: React.FC<{
           alt={group.unlocked ? group.label : 'SECRET TEAM'}
           referrerPolicy="no-referrer"
           className={`${
-            chromaMode ? 'h-full w-auto max-w-none' : 'w-full h-full object-cover'
+            chromaMode ? 'w-full h-full object-contain p-0.5' : 'w-full h-full object-cover'
           } ${group.unlocked ? '' : 'brightness-0 opacity-20'}`}
         />
 

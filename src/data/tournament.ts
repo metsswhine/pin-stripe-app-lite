@@ -72,7 +72,7 @@ export const TOURNAMENT_MATCH_META: TournamentMatchMeta[] = [
     title: 'Final',
     eng: 'FINAL',
     subtitle: 'GRAND CHAMPIONSHIP',
-    poolDesc: '優勝決定戦！最強「JURASSIC DINOS」を倒してゴールド宝箱を獲得しよう',
+    poolDesc: '優勝決定戦！最強「JURASSIC DINOS」を倒して宝箱のカギを獲得しよう',
   },
 ];
 
@@ -159,7 +159,7 @@ export function saveGraduatedCustomPlayer(
     pin: {
       ...customPin,
       id,
-      role: achievedRound >= 6 ? 'TOURNAMENT CHAMPION' : achievedRound >= 5 ? 'FINALIST' : 'SEMI-FINAL WINNER',
+      role: achievedRound >= 6 ? 'TOURNAMENT CHAMPION' : achievedRound >= 5 ? 'FINALIST' : 'SEMI-FINALIST',
     },
     achievedRound,
     savedAt: Date.now(),
@@ -365,5 +365,6 @@ export function createInitialTournamentState(
     isChampion: false,
     championChestGranted: false,
     savedGraduatedPlayerId: null,
+    pinSaveDecisionMade: false,
   };
 }

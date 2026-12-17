@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   ChevronRight,
+  KeyRound,
   Lock,
   Settings2,
   Swords,
@@ -74,7 +75,7 @@ const CandidateTeamCard: React.FC<{
           src={crestSrc}
           alt={team.name}
           referrerPolicy="no-referrer"
-          className={chromaMode ? 'h-full w-auto max-w-none' : 'w-full h-full object-cover'}
+          className={chromaMode ? 'w-full h-full object-contain p-0.5' : 'w-full h-full object-cover'}
         />
       </div>
 
@@ -345,7 +346,7 @@ export const TournamentBracketScreen: React.FC<TournamentBracketScreenProps> = (
 
             {tournament.currentMatch === 4 && (
               <div className="rounded-xl bg-amber-500/10 border border-amber-400/35 px-3 py-2 text-[11px] font-bold text-amber-200">
-                Semi-Final 勝利で「{tournament.playerName}」を永久保存！（その後負けても保持されます）
+                Semi-Final 到達！大会終了時に「{tournament.playerName}」を保存できるようになります！
               </div>
             )}
 
@@ -354,7 +355,7 @@ export const TournamentBracketScreen: React.FC<TournamentBracketScreenProps> = (
                 <ChestArtwork chestId="gold" className="w-10 h-9 shrink-0" />
                 <div className="text-[11px] leading-snug text-amber-100">
                   <div className="font-black text-amber-300">
-                    決勝戦 FINAL！優勝で「ゴールド宝箱 ×1」獲得！
+                    決勝戦 FINAL！優勝で「宝箱のカギ ×1」獲得！
                   </div>
                   <div>広告視聴なしで即開封可能（1大会1回限定 · 途中敗退時は獲得不可）</div>
                 </div>
@@ -394,11 +395,12 @@ export const TournamentBracketScreen: React.FC<TournamentBracketScreenProps> = (
                 <div className="flex items-center gap-3">
                   <ChestArtwork chestId="gold" className="w-12 h-11 shrink-0" />
                   <div className="min-w-0 flex-1">
-                    <div className="font-display text-[10px] font-black tracking-wider text-amber-300 uppercase">
-                      CHAMPIONSHIP REWARD · 広告なし
+                    <div className="font-display text-[10px] font-black tracking-wider text-amber-300 uppercase flex items-center gap-1">
+                      <KeyRound className="w-3 h-3 shrink-0" />
+                      <span>CHAMPIONSHIP KEY · 広告なし</span>
                     </div>
                     <div className="text-sm font-black text-white">
-                      優勝報酬：ゴールド宝箱 ×{pendingTournamentGoldChests}
+                      優勝報酬：宝箱のカギ ×{pendingTournamentGoldChests}
                     </div>
                   </div>
                 </div>
@@ -408,16 +410,26 @@ export const TournamentBracketScreen: React.FC<TournamentBracketScreenProps> = (
                     soundFx.playSnap();
                     onOpenPendingGoldChest();
                   }}
-                  className="w-full min-h-[44px] rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-sm shadow-[0_3px_0_#92400E] cursor-pointer"
+                  className="w-full min-h-[44px] rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 font-black text-sm shadow-[0_3px_0_#92400E] cursor-pointer flex items-center justify-center gap-1.5"
                 >
-                  ゴールド宝箱を開封する！
+                  <KeyRound className="w-4 h-4 shrink-0" />
+                  <span>宝箱のカギでゴールド宝箱を開封する！</span>
                 </button>
               </div>
             )}
 
             <div className="rounded-xl bg-emerald-950/50 border border-emerald-500/40 px-3 py-2.5 text-xs text-emerald-100 leading-relaxed">
-              <span className="font-bold text-emerald-300">「{tournament.playerName}」</span>
-              の完全制覇データが保存されました！今後も「フォーメーション設定」や「選手名鑑」からいつでも活躍させられます。
+              {tournament.savedGraduatedPlayerId ? (
+                <>
+                  <span className="font-bold text-emerald-300">「{tournament.playerName}」</span>
+                  を保存しました！今後も「フォーメーション設定」や「選手名鑑」からいつでも活躍させられます。
+                </>
+              ) : (
+                <>
+                  <span className="font-bold text-emerald-300">「{tournament.playerName}」</span>
+                  での完全制覇を達成しました！
+                </>
+              )}
             </div>
 
             {tournament.benchPins.length > 0 && (

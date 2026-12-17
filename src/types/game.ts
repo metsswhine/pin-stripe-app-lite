@@ -76,7 +76,18 @@ export type GearRarity = 'COMMON' | 'RARE' | 'EPIC' | 'LEGEND';
 
 export type ChestTypeId = 'normal' | 'silver' | 'gold';
 
-export type ChestOpenSource = 'STORE_COIN' | 'STORE_RUBY' | 'STORE_AD' | 'TOURNAMENT_WIN';
+export type ChestOpenSource =
+  | 'STORE_COIN'
+  | 'STORE_RUBY'
+  | 'STORE_AD'
+  | 'STORE_KEY'
+  | 'TOURNAMENT_WIN';
+
+export interface DailyStoreState {
+  dateKey: string;
+  freeRubyClaimed: boolean;
+  purchasedOfferKeys: string[];
+}
 
 export interface EquipmentStatsDelta {
   powerBonus: number;
@@ -146,7 +157,7 @@ export interface GearItem {
   speedBonus: number;
   accentColor: string;
   imageUrl?: string;
-  imageChroma?: 'green' | 'green_soft' | 'blue' | 'blue_soft' | 'blue_strong';
+  imageChroma?: 'green' | 'green_soft' | 'green_shoe' | 'blue' | 'blue_soft' | 'blue_strong';
 }
 
 export interface EquippedLoadout {
@@ -175,6 +186,7 @@ export interface DailyRewardDef {
   day: number; // 1..7
   coins: number;
   rubies: number;
+  rewardRarity?: 'COMMON' | 'RARE';
   label: string;
   highlight?: boolean;
 }
@@ -343,6 +355,7 @@ export interface TournamentState {
   isChampion?: boolean;
   championChestGranted?: boolean;
   savedGraduatedPlayerId?: string | null;
+  pinSaveDecisionMade?: boolean;
 }
 
 export type GamePhase =
