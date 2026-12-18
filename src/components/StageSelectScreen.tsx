@@ -96,8 +96,8 @@ export const StageSelectScreen: React.FC<StageSelectScreenProps> = ({
               flex flex-col items-center justify-center pointer-events-none
             "
           >
-            <span className="font-display font-black text-[10px] tracking-widest text-amber-300">
-              PIN STRIKE LIVE
+            <span className="font-display font-black text-[8px] tracking-wide text-amber-300 whitespace-nowrap">
+              BowlingBattleStadium LIVE
             </span>
             <span className="text-[8px] font-bold text-sky-300">
               MAIN ARENA READY

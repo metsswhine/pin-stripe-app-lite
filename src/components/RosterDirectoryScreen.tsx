@@ -1,13 +1,18 @@
 import React, { useState } from 'react';
-import { AlertTriangle, ArrowLeft, ChevronRight, Trash2, Trophy, Users } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ChevronRight, Lock, Trash2, Trophy, Users } from 'lucide-react';
 import { PLAYER_PINS, PLAYER_TEAM_CHROMA, PLAYER_TEAM_CREST, RIVAL_TEAMS } from '../data/pins';
-import { deleteSavedCustomPlayer, loadSavedCustomPlayers } from '../data/tournament';
+import {
+  deleteSavedCustomPlayer,
+  isTeamSkinUnlocked,
+  loadSavedCustomPlayers,
+} from '../data/tournament';
 import { soundFx } from '../audio/soundFx';
 import { getCrestChromaMode, useCutoutImage } from '../utils/chromaKey';
 import { OpponentTeam, SavedCustomPlayer, TeamTier } from '../types/game';
 import { PinInspectorCard } from './RankBadge';
 
 interface RosterDirectoryScreenProps {
+  unlockedTeamIds: string[];
   onBack: () => void;
   onSavedPlayersChanged?: (next: SavedCustomPlayer[]) => void;
 }
@@ -19,31 +24,42 @@ const TIER_BADGE_STYLE: Record<TeamTier, string> = {
   下位: 'bg-slate-700/70 text-slate-300 border-slate-500/40',
 };
 
-const TeamCrestIcon: React.FC<{ team: OpponentTeam; className?: string }> = ({
-  team,
-  className = 'w-12 h-12',
-}) => {
+const TeamCrestIcon: React.FC<{
+  team: OpponentTeam;
+  unlocked?: boolean;
+  className?: string;
+}> = ({ team, unlocked = true, className = 'w-12 h-12' }) => {
   const chromaMode = getCrestChromaMode(team.crestChroma);
   const cutout = useCutoutImage(
     chromaMode ? team.crestImage : undefined,
     chromaMode ?? 'green'
   );
-  const src = chromaMode ? cutout ?? team.crestImage : team.crestImage;
+  const src = chromaMode ? cutout : team.crestImage;
   return (
     <div
-      className={`${className} rounded-xl overflow-hidden border border-slate-700/80 bg-slate-900 flex items-center justify-center shrink-0`}
+      className={`relative ${className} rounded-xl overflow-hidden border border-slate-700/80 bg-slate-900 flex items-center justify-center shrink-0`}
     >
-      <img
-        src={src}
-        alt={team.name}
-        referrerPolicy="no-referrer"
-        className={chromaMode ? 'w-full h-full object-contain p-0.5' : 'w-full h-full object-cover'}
-      />
+      {src && (
+        <img
+          src={src}
+          alt={unlocked ? team.name : 'SECRET TEAM'}
+          referrerPolicy="no-referrer"
+          className={`${
+            chromaMode ? 'w-full h-full object-contain p-0.5' : 'w-full h-full object-cover'
+          } ${unlocked ? '' : 'brightness-0 opacity-20'}`}
+        />
+      )}
+      {!unlocked && (
+        <div className="absolute inset-0 flex items-center justify-center bg-slate-950/55">
+          <Lock className="w-4 h-4 text-slate-300" />
+        </div>
+      )}
     </div>
   );
 };
 
 export const RosterDirectoryScreen: React.FC<RosterDirectoryScreenProps> = ({
+  unlockedTeamIds,
   onBack,
   onSavedPlayersChanged,
 }) => {
@@ -53,8 +69,11 @@ export const RosterDirectoryScreen: React.FC<RosterDirectoryScreenProps> = ({
   );
   const [pendingDeleteEntry, setPendingDeleteEntry] = useState<SavedCustomPlayer | null>(null);
   const myTeamCutout = useCutoutImage(PLAYER_TEAM_CREST, PLAYER_TEAM_CHROMA);
-  const myTeamSrc = myTeamCutout ?? PLAYER_TEAM_CREST;
+  const myTeamSrc = myTeamCutout;
   const rivalTeams = RIVAL_TEAMS.filter((t) => t.id !== 'the_pin');
+  const unlockedRivalsCount = rivalTeams.filter((t) =>
+    isTeamSkinUnlocked(t, unlockedTeamIds)
+  ).length;
 
   const activeTeam =
     selectedTeamId && selectedTeamId !== 'player' && selectedTeamId !== 'saved'
@@ -122,12 +141,14 @@ export const RosterDirectoryScreen: React.FC<RosterDirectoryScreenProps> = ({
               className="w-full p-2.5 rounded-2xl bg-slate-900/95 hover:bg-slate-800/95 border border-sky-500/45 flex items-center gap-3 text-left transition-colors cursor-pointer shadow-md"
             >
               <div className="w-12 h-12 rounded-xl overflow-hidden border border-sky-400/50 bg-slate-900 flex items-center justify-center shrink-0">
-                <img
-                  src={myTeamSrc}
-                  alt="MY TEAM"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-contain p-0.5"
-                />
+                {myTeamSrc && (
+                  <img
+                    src={myTeamSrc}
+                    alt="MY TEAM"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-contain p-0.5"
+                  />
+                )}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
@@ -177,46 +198,72 @@ export const RosterDirectoryScreen: React.FC<RosterDirectoryScreenProps> = ({
               <Users className="w-3.5 h-3.5 text-slate-400" />
               <span>ライバルチーム一覧</span>
             </span>
-            <span className="text-sky-400 tabular-nums">{rivalTeams.length}チーム</span>
+            <span className="text-sky-400 tabular-nums">
+              {unlockedRivalsCount} / {rivalTeams.length}チーム解放
+            </span>
           </div>
 
           {/* Rival Teams List */}
           <div className="space-y-2 pb-2">
-            {rivalTeams.map((team) => (
-              <button
-                key={team.id}
-                type="button"
-                onClick={() => {
-                  soundFx.playTap();
-                  setSelectedTeamId(team.id);
-                }}
-                className="w-full p-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800/95 border border-slate-800 hover:border-slate-600 flex items-center gap-3 text-left transition-colors cursor-pointer shadow-sm"
-              >
-                <TeamCrestIcon team={team} />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-display text-[10px] font-black text-slate-400 tabular-nums shrink-0">
-                      #{String(team.slotNumber).padStart(2, '0')}
-                    </span>
-                    <span className="text-sm font-bold text-white truncate">{team.name}</span>
-                    {team.tier && (
-                      <span
-                        className={`px-1.5 py-0.5 rounded border text-[9px] font-bold shrink-0 ${TIER_BADGE_STYLE[team.tier]}`}
-                      >
-                        {team.tier}
+            {rivalTeams.map((team) => {
+              const unlocked = isTeamSkinUnlocked(team, unlockedTeamIds);
+              return (
+                <button
+                  key={team.id}
+                  type="button"
+                  disabled={!unlocked}
+                  onClick={() => {
+                    if (!unlocked) return;
+                    soundFx.playTap();
+                    setSelectedTeamId(team.id);
+                  }}
+                  className={`w-full p-2.5 rounded-2xl border flex items-center gap-3 text-left transition-colors shadow-sm ${
+                    unlocked
+                      ? 'bg-slate-900/90 hover:bg-slate-800/95 border-slate-800 hover:border-slate-600 cursor-pointer'
+                      : 'bg-slate-900/50 border-slate-800/60 opacity-75 cursor-not-allowed'
+                  }`}
+                >
+                  <TeamCrestIcon team={team} unlocked={unlocked} />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-display text-[10px] font-black text-slate-400 tabular-nums shrink-0">
+                        #{String(team.slotNumber).padStart(2, '0')}
                       </span>
+                      <span className="text-sm font-bold text-white truncate">
+                        {unlocked ? team.name : 'SECRET TEAM'}
+                      </span>
+                      {unlocked && team.tier && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded border text-[9px] font-bold shrink-0 ${TIER_BADGE_STYLE[team.tier]}`}
+                        >
+                          {team.tier}
+                        </span>
+                      )}
+                      {!unlocked && (
+                        <span className="px-1.5 py-0.5 rounded border border-slate-700 bg-slate-800/90 text-[9px] font-display font-bold text-slate-400 shrink-0">
+                          SECRET
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                      {unlocked
+                        ? `${team.city} · ${team.styleTag}`
+                        : 'トーナメント大会で対戦すると解放されます'}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 text-xs font-bold text-slate-300 shrink-0 tabular-nums">
+                    {unlocked ? (
+                      <>
+                        <span>{team.pins.length}名</span>
+                        <ChevronRight className="w-4 h-4 text-slate-500" />
+                      </>
+                    ) : (
+                      <Lock className="w-4 h-4 text-slate-500" />
                     )}
                   </div>
-                  <div className="text-[11px] text-slate-400 truncate mt-0.5">
-                    {team.city} · {team.styleTag}
-                  </div>
-                </div>
-                <div className="flex items-center gap-1 text-xs font-bold text-slate-300 shrink-0 tabular-nums">
-                  <span>{team.pins.length}名</span>
-                  <ChevronRight className="w-4 h-4 text-slate-500" />
-                </div>
-              </button>
-            ))}
+                </button>
+              );
+            })}
           </div>
         </div>
       ) : (

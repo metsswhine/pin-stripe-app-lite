@@ -55,7 +55,7 @@ const CandidateTeamCard: React.FC<{
 }> = ({ team, selected, onSelect }) => {
   const chromaMode = getCrestChromaMode(team.crestChroma);
   const cutoutUrl = useCutoutImage(chromaMode ? team.crestImage : undefined, chromaMode ?? 'green');
-  const crestSrc = chromaMode ? cutoutUrl ?? team.crestImage : team.crestImage;
+  const crestSrc = chromaMode ? cutoutUrl : team.crestImage;
 
   return (
     <button
@@ -71,12 +71,14 @@ const CandidateTeamCard: React.FC<{
       }`}
     >
       <div className="w-16 h-16 rounded-xl bg-slate-950 border border-slate-700 overflow-hidden flex items-center justify-center shrink-0">
-        <img
-          src={crestSrc}
-          alt={team.name}
-          referrerPolicy="no-referrer"
-          className={chromaMode ? 'w-full h-full object-contain p-0.5' : 'w-full h-full object-cover'}
-        />
+        {crestSrc && (
+          <img
+            src={crestSrc}
+            alt={team.name}
+            referrerPolicy="no-referrer"
+            className={chromaMode ? 'w-full h-full object-contain p-0.5' : 'w-full h-full object-cover'}
+          />
+        )}
       </div>
 
       <div className="flex-1 min-w-0">
@@ -187,8 +189,8 @@ export const TournamentBracketScreen: React.FC<TournamentBracketScreenProps> = (
         </button>
 
         <div className="text-center">
-          <div className="font-display text-[10px] font-black tracking-[0.18em] text-amber-300 uppercase">
-            WORLD PIN STRIKE CUP
+          <div className="font-display text-[9px] font-black tracking-[0.12em] text-amber-300 uppercase">
+            WORLD BowlingBattleStadium CUP
           </div>
           <h1 className="font-display text-sm font-black text-white leading-tight">
             {tournament.currentMatch <= 5
@@ -282,9 +284,9 @@ export const TournamentBracketScreen: React.FC<TournamentBracketScreenProps> = (
         {/* My Player & Squad Status */}
         <div className="rounded-2xl bg-gradient-to-br from-slate-900 to-blue-950/50 border border-sky-500/35 p-3 flex items-center gap-3">
           <div className="w-14 h-16 rounded-xl bg-slate-950 border border-slate-700 flex items-center justify-center p-1 shrink-0">
-            {tournament.customPin.imageUrl && (
+            {tournament.customPin.imageUrl && playerCutout && (
               <img
-                src={playerCutout ?? tournament.customPin.imageUrl}
+                src={playerCutout}
                 alt={tournament.playerName}
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-contain"
@@ -382,7 +384,7 @@ export const TournamentBracketScreen: React.FC<TournamentBracketScreenProps> = (
               </div>
               <div>
                 <div className="font-display text-[10px] font-black tracking-[0.18em] text-amber-300 uppercase">
-                  WORLD PIN STRIKE CUP · CHAMPION
+                  WORLD BowlingBattleStadium CUP · CHAMPION
                 </div>
                 <h2 className="text-base font-black text-white">
                   全5試合制覇！トーナメント完全優勝！

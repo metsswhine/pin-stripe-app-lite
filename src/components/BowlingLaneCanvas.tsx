@@ -745,13 +745,13 @@ export const BowlingLaneCanvas: React.FC<BowlingLaneCanvasProps> = ({
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = knockedInSim === 10 ? '#FDE047' : '#38BDF8';
-        ctx.font = `900 ${Math.max(8, Math.round(jh * 0.24))}px Outfit, sans-serif`;
+        ctx.font = `900 ${Math.max(7, Math.round(jh * 0.19))}px Outfit, sans-serif`;
         ctx.fillText(
           knockedInSim === 10
             ? '★ STRIKE!! ★'
             : curSim
             ? `KNOCKED: ${knockedInSim} / 10`
-            : 'PIN STRIKE LIVE',
+            : 'BowlingBattleStadium LIVE',
           jbTL.cx + jw * 0.5,
           jbTL.cy + jh * 0.36
         );

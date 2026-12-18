@@ -29,7 +29,7 @@ const TeamSkinCard: React.FC<{
 }> = ({ group, hasSelectedSkin, onOpen }) => {
   const chromaMode = getCrestChromaMode(group.crestChroma);
   const cutout = useCutoutImage(chromaMode ? group.crestImage : undefined, chromaMode ?? 'green');
-  const crestSrc = chromaMode ? cutout ?? group.crestImage : group.crestImage;
+  const crestSrc = chromaMode ? cutout : group.crestImage;
 
   return (
     <button
@@ -49,14 +49,16 @@ const TeamSkinCard: React.FC<{
       }`}
     >
       <div className="relative aspect-square w-full bg-slate-900/90 overflow-hidden flex items-center justify-center">
-        <img
-          src={crestSrc}
-          alt={group.unlocked ? group.label : 'SECRET TEAM'}
-          referrerPolicy="no-referrer"
-          className={`${
-            chromaMode ? 'w-full h-full object-contain p-0.5' : 'w-full h-full object-cover'
-          } ${group.unlocked ? '' : 'brightness-0 opacity-20'}`}
-        />
+        {crestSrc && (
+          <img
+            src={crestSrc}
+            alt={group.unlocked ? group.label : 'SECRET TEAM'}
+            referrerPolicy="no-referrer"
+            className={`${
+              chromaMode ? 'w-full h-full object-contain p-0.5' : 'w-full h-full object-cover'
+            } ${group.unlocked ? '' : 'brightness-0 opacity-20'}`}
+          />
+        )}
 
         {!group.unlocked && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/55">
@@ -105,9 +107,9 @@ const RosterPinOptionCard: React.FC<{
       }`}
     >
       <div className="w-12 h-14 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center p-1 shrink-0 relative">
-        {pin.imageUrl && (
+        {pin.imageUrl && cutoutUrl && (
           <img
-            src={cutoutUrl ?? pin.imageUrl}
+            src={cutoutUrl}
             alt={pin.name}
             referrerPolicy="no-referrer"
             className="w-full h-full object-contain"
@@ -226,9 +228,9 @@ export const TournamentPlayerCreator: React.FC<TournamentPlayerCreatorProps> = (
         {/* Live Player Card Preview */}
         <div className="rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950/60 border border-amber-400/40 p-3.5 flex items-center gap-3.5 shadow-lg">
           <div className="w-20 h-24 rounded-xl bg-slate-950/80 border border-slate-700 flex items-center justify-center p-1.5 shrink-0">
-            {selectedSkin.imageUrl && (
+            {selectedSkin.imageUrl && previewCutout && (
               <img
-                src={previewCutout ?? selectedSkin.imageUrl}
+                src={previewCutout}
                 alt={playerName || 'ROOKIE'}
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.75)]"

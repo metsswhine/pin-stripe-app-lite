@@ -32,7 +32,8 @@ export function getRubyHeartRefillCost(hearts: number): number {
   return missing * 3;
 }
 
-export const STORE_FREE_DAILY_RUBIES = 15;
+export const STORE_FREE_DAILY_RUBIES = 25;
+export const WELCOME_GIFT_RUBIES = 300;
 export const STORE_TICKET_COIN_PRICE = 700;
 export const STORE_DAILY_OFFER_RUBY_PRICE = 100;
 
@@ -1462,28 +1463,39 @@ export function loadWelcomeGiftClaimed(): boolean {
 
 export function claimWelcomeGift(
   inventory: EquipmentInventoryState,
+  economy: EconomyState,
   nowMs = Date.now()
 ): {
   nextInventory: EquipmentInventoryState;
+  nextEconomy: EconomyState;
   entry: UnifiedEquipmentEntry;
   isDuplicate: boolean;
   ticketsAwarded: number;
+  rubiesAwarded: number;
 } {
   const picked = pickRandomEquipmentByRarity(inventory, 'COMMON', false, true);
   const granted = grantEquipmentToInventory(inventory, picked);
+  const nextEconomy = addCurrencies(economy, 0, WELCOME_GIFT_RUBIES, nowMs);
   try {
     localStorage.setItem(
       WELCOME_GIFT_STORAGE_KEY,
-      JSON.stringify({ claimed: true, itemKey: picked.key, claimedAt: nowMs })
+      JSON.stringify({
+        claimed: true,
+        itemKey: picked.key,
+        rubiesAwarded: WELCOME_GIFT_RUBIES,
+        claimedAt: nowMs,
+      })
     );
   } catch {
     // Ignore storage errors
   }
   return {
     nextInventory: granted.nextInventory,
+    nextEconomy,
     entry: picked,
     isDuplicate: granted.isDuplicate,
     ticketsAwarded: granted.ticketsAwarded,
+    rubiesAwarded: WELCOME_GIFT_RUBIES,
   };
 }
 

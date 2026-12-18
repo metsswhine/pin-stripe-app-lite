@@ -102,14 +102,14 @@ export const MatchEndScreen: React.FC<MatchEndScreenProps> = ({
   const isTournamentGameOver = matchMode === 'TOURNAMENT' && !isWin;
 
   const playerCutoutUrl = useCutoutImage(PLAYER_TEAM_CREST, PLAYER_TEAM_CHROMA);
-  const playerVisualSrc = playerCutoutUrl ?? PLAYER_TEAM_CREST;
+  const playerVisualSrc = playerCutoutUrl;
   const opponentChromaMode = getCrestChromaMode(opponentTeam.crestChroma);
   const opponentCutoutUrl = useCutoutImage(
     opponentChromaMode ? opponentTeam.crestImage : undefined,
     opponentChromaMode ?? 'green'
   );
   const opponentVisualSrc = opponentChromaMode
-    ? opponentCutoutUrl ?? opponentTeam.crestImage
+    ? opponentCutoutUrl
     : opponentTeam.crestImage;
 
   const [revealedCount, setRevealedCount] = useState<number>(0);
@@ -387,7 +387,7 @@ export const MatchEndScreen: React.FC<MatchEndScreenProps> = ({
         {/* Top Broadcast Bar + Skip */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-display font-bold tracking-widest text-slate-300">
-            <span className="text-sky-400 font-black">PIN STRIKE</span>
+            <span className="text-sky-400 font-black">BowlingBattleStadium</span>
             <span className="text-slate-600" aria-hidden="true">·</span>
             <span className="text-amber-300">OFFICIAL RESULT</span>
           </div>
@@ -439,25 +439,29 @@ export const MatchEndScreen: React.FC<MatchEndScreenProps> = ({
               {/* Team Crest Face-Off Pill */}
               <div className="relative flex items-center justify-center gap-3 mb-2">
                 <div className="w-10 h-10 rounded-xl overflow-hidden border border-sky-300/70 bg-slate-950 shadow-md">
-                  <img
-                    src={playerVisualSrc}
-                    alt="MY TEAM"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-contain p-0.5"
-                  />
+                  {playerVisualSrc && (
+                    <img
+                      src={playerVisualSrc}
+                      alt="MY TEAM"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-contain p-0.5"
+                    />
+                  )}
                 </div>
                 <span className="font-display font-black italic text-xs tracking-widest text-white/70">
                   VS
                 </span>
                 <div className="w-10 h-10 rounded-xl overflow-hidden border border-rose-300/70 bg-slate-950 shadow-md">
-                  <img
-                    src={opponentVisualSrc}
-                    alt={opponentTeam.name}
-                    referrerPolicy="no-referrer"
-                    className={`w-full h-full ${
-                      opponentChromaMode ? 'object-contain p-0.5' : 'object-cover'
-                    }`}
-                  />
+                  {opponentVisualSrc && (
+                    <img
+                      src={opponentVisualSrc}
+                      alt={opponentTeam.name}
+                      referrerPolicy="no-referrer"
+                      className={`w-full h-full ${
+                        opponentChromaMode ? 'object-contain p-0.5' : 'object-cover'
+                      }`}
+                    />
+                  )}
                 </div>
               </div>
 
@@ -890,7 +894,7 @@ export const MatchEndScreen: React.FC<MatchEndScreenProps> = ({
                 <PlayCircle className="w-7 h-7" />
               </div>
               <div className="font-display font-black text-lg text-white">
-                PIN STRIKE PRO GEAR
+                BowlingBattleStadium PRO GEAR
               </div>
               <p className="text-xs text-slate-300 leading-relaxed">
                 視聴完了で「{opponentTeam.name}」戦をセーブデータのままリトライできます！

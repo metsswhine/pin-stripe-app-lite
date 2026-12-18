@@ -63,9 +63,9 @@ const BenchPinCard: React.FC<{
     <div className="rounded-xl bg-slate-950/85 border border-slate-800 p-2.5 flex items-center justify-between gap-2.5">
       <div className="flex items-center gap-2.5 min-w-0">
         <div className="w-10 h-12 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center p-0.5 shrink-0">
-          {pin.imageUrl && (
+          {pin.imageUrl && cutoutUrl && (
             <img
-              src={cutoutUrl ?? pin.imageUrl}
+              src={cutoutUrl}
               alt={pin.name}
               referrerPolicy="no-referrer"
               className="w-full h-full object-contain"

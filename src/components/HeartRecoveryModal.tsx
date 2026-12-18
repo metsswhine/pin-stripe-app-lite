@@ -60,7 +60,7 @@ export const HeartRecoveryModal: React.FC<HeartRecoveryModalProps> = ({
                 <PlayCircle className="w-7 h-7" />
               </div>
               <div className="font-display font-black text-lg text-white">
-                PIN STRIKE ENERGY DRINK
+                BowlingBattleStadium ENERGY DRINK
               </div>
               <p className="text-xs text-slate-300 leading-relaxed">
                 広告視聴完了でハートが満タン（7/7）に全回復します！

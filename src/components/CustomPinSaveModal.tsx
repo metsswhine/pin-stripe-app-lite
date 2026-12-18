@@ -96,9 +96,9 @@ export const CustomPinSaveModal: React.FC<CustomPinSaveModalProps> = ({
           <div className="rounded-2xl bg-gradient-to-b from-slate-800/85 via-slate-900/95 to-slate-950 border-2 border-sky-400/65 shadow-[0_0_24px_rgba(56,189,248,0.22)] p-3.5 space-y-3">
             <div className="flex items-center gap-3.5 text-left">
               <div className="w-20 h-24 rounded-2xl bg-slate-950/85 border border-slate-700 flex items-center justify-center p-1.5 shrink-0">
-                {customPin.imageUrl && (
+                {customPin.imageUrl && cutoutUrl && (
                   <img
-                    src={cutoutUrl ?? customPin.imageUrl}
+                    src={cutoutUrl}
                     alt={customPin.name}
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.8)]"

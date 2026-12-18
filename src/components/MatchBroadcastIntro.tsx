@@ -79,12 +79,14 @@ const BroadcastPinPortrait: React.FC<{ pin: PinProfile; side: TeamSide }> = ({ p
   if (pin.imageUrl) {
     return (
       <div className="relative w-[58px] h-[68px] flex items-center justify-center shrink-0">
-        <img
-          src={cutoutUrl ?? pin.imageUrl}
-          alt={pin.name}
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-contain object-center scale-105 origin-center drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]"
-        />
+        {cutoutUrl && (
+          <img
+            src={cutoutUrl}
+            alt={pin.name}
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-contain object-center scale-105 origin-center drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]"
+          />
+        )}
       </div>
     );
   }
@@ -136,14 +138,14 @@ export const MatchBroadcastIntro: React.FC<MatchBroadcastIntroProps> = ({
 
   const formationPinUrl = useCutoutImage(FORMATION_PIN_IMAGE, 'disc');
   const playerCutoutUrl = useCutoutImage(PLAYER_TEAM_CREST, PLAYER_TEAM_CHROMA);
-  const playerVisualSrc = playerCutoutUrl ?? PLAYER_TEAM_CREST;
+  const playerVisualSrc = playerCutoutUrl;
   const opponentChromaMode = getCrestChromaMode(opponentTeam.crestChroma);
   const opponentCutoutUrl = useCutoutImage(
     opponentChromaMode ? opponentTeam.crestImage : undefined,
     opponentChromaMode ?? 'green'
   );
   const opponentVisualSrc = opponentChromaMode
-    ? opponentCutoutUrl ?? opponentTeam.crestImage
+    ? opponentCutoutUrl
     : opponentTeam.crestImage;
 
   const equippedBall = useMemo(() => getBallById(selectedBallId), [selectedBallId]);
@@ -340,7 +342,7 @@ export const MatchBroadcastIntro: React.FC<MatchBroadcastIntroProps> = ({
       {/* Top TV Broadcast Bar */}
       <header className="relative z-20 px-3 pt-2.5 pb-2 flex items-center justify-between border-b border-white/10 bg-slate-950/75 backdrop-blur-xs shrink-0">
         <div className="flex items-center gap-2 text-xs font-display font-bold tracking-wider text-slate-200 min-w-0">
-          <span className="text-sky-400 font-black shrink-0">PIN STRIKE LIVE</span>
+          <span className="text-sky-400 font-black shrink-0 text-[11px] tracking-wide">BowlingBattleStadium LIVE</span>
           <span className="text-slate-600" aria-hidden="true">·</span>
           <span className="tabular-nums text-amber-300 truncate">
             {tournamentMeta ? tournamentMeta.eng : `ROUND ${round}`}
@@ -380,8 +382,8 @@ export const MatchBroadcastIntro: React.FC<MatchBroadcastIntroProps> = ({
           <div className="pointer-events-none absolute inset-x-0 bottom-[28%] h-px bg-gradient-to-r from-transparent via-sky-400/70 to-transparent" />
 
           <div className="relative z-10 text-center w-full space-y-4">
-            <div className="animate-tournament-subtitle font-display text-xs font-black tracking-[0.28em] text-amber-300 uppercase">
-              PIN STRIKE GRAND TOURNAMENT · MATCH {tournamentMeta.round}
+            <div className="animate-tournament-subtitle font-display text-[10px] font-black tracking-[0.18em] text-amber-300 uppercase">
+              BowlingBattleStadium TOURNAMENT · MATCH {tournamentMeta.round}
             </div>
 
             <div className="animate-tournament-stage-slam py-2">
@@ -421,12 +423,14 @@ export const MatchBroadcastIntro: React.FC<MatchBroadcastIntroProps> = ({
             {/* Home / Player Team Banner */}
             <div className="animate-broadcast-left relative rounded-2xl overflow-hidden border border-sky-400/40 bg-gradient-to-r from-blue-950/95 via-blue-900/80 to-slate-900/90 shadow-[0_14px_34px_rgba(37,99,235,0.35)] p-3.5 flex items-center gap-3.5">
               <div className="relative w-24 h-24 rounded-2xl overflow-hidden border-2 border-sky-300/60 bg-slate-950 shadow-lg shrink-0 flex items-center justify-center">
-                <img
-                  src={playerVisualSrc}
-                  alt="MY TEAM"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-contain p-1"
-                />
+                {playerVisualSrc && (
+                  <img
+                    src={playerVisualSrc}
+                    alt="MY TEAM"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-contain p-1"
+                  />
+                )}
               </div>
               <div className="min-w-0 flex-1">
                 <div className="font-display text-[11px] font-bold tracking-widest text-sky-300">
@@ -468,14 +472,16 @@ export const MatchBroadcastIntro: React.FC<MatchBroadcastIntroProps> = ({
                 </div>
               </div>
               <div className="relative w-24 h-24 rounded-2xl overflow-hidden border-2 border-rose-300/60 bg-slate-950 shadow-lg shrink-0">
-                <img
-                  src={opponentVisualSrc}
-                  alt={opponentTeam.name}
-                  referrerPolicy="no-referrer"
-                  className={`w-full h-full ${
-                    opponentChromaMode ? 'object-contain p-1' : 'object-cover'
-                  }`}
-                />
+                {opponentVisualSrc && (
+                  <img
+                    src={opponentVisualSrc}
+                    alt={opponentTeam.name}
+                    referrerPolicy="no-referrer"
+                    className={`w-full h-full ${
+                      opponentChromaMode ? 'object-contain p-1' : 'object-cover'
+                    }`}
+                  />
+                )}
               </div>
             </div>
           </div>
@@ -495,16 +501,20 @@ export const MatchBroadcastIntro: React.FC<MatchBroadcastIntroProps> = ({
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
-              <img
-                src={isPlayerStage ? playerVisualSrc : opponentVisualSrc}
-                alt=""
-                referrerPolicy="no-referrer"
-                className={`w-9 h-9 rounded-lg border border-white/25 bg-slate-950 shrink-0 ${
-                  isPlayerStage || opponentChromaMode
-                    ? 'object-contain p-0.5'
-                    : 'object-cover'
-                }`}
-              />
+              <div className="w-9 h-9 rounded-lg border border-white/25 bg-slate-950 shrink-0 overflow-hidden">
+                {(isPlayerStage ? playerVisualSrc : opponentVisualSrc) && (
+                  <img
+                    src={(isPlayerStage ? playerVisualSrc : opponentVisualSrc) as string}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    className={`w-full h-full ${
+                      isPlayerStage || opponentChromaMode
+                        ? 'object-contain p-0.5'
+                        : 'object-cover'
+                    }`}
+                  />
+                )}
+              </div>
               <div className="min-w-0">
                 <div className="text-[10px] font-display font-bold tracking-widest text-white/80">
                   {isPlayerStage ? 'HOME FORMATION' : `AWAY FORMATION · ${cpuStrategyName}`}

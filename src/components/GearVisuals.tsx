@@ -164,9 +164,12 @@ export const GearVisual: React.FC<{
   );
 
   if (gear?.imageUrl) {
+    if (!cutoutUrl) {
+      return <div className={`${className} shrink-0`} aria-hidden="true" />;
+    }
     return (
       <img
-        src={cutoutUrl ?? gear.imageUrl}
+        src={cutoutUrl}
         alt={silhouette ? '未所持装備' : gear.name}
         referrerPolicy="no-referrer"
         className={`${className} object-contain transition-all ${
@@ -255,9 +258,13 @@ export const ChestArtwork: React.FC<{
   const imageUrl = CHEST_IMAGES[chestId];
   const cutoutUrl = useCutoutImage(imageUrl, 'green_soft');
 
+  if (!cutoutUrl) {
+    return <div className={`${className} shrink-0`} aria-hidden="true" />;
+  }
+
   return (
     <img
-      src={cutoutUrl ?? imageUrl}
+      src={cutoutUrl}
       alt={CHEST_LABELS[chestId]}
       referrerPolicy="no-referrer"
       className={`${className} shrink-0 object-contain select-none ${CHEST_GLOW_CLASSES[chestId]}`}

@@ -1869,6 +1869,7 @@ export function useCutoutImage(url: string | undefined, mode: ChromaMode): strin
       setDataUrl(cached.dataUrl);
       return;
     }
+    setDataUrl(null);
     let mounted = true;
     loadCutoutAsset(url, mode).then((asset) => {
       if (mounted && asset) {
@@ -1885,6 +1886,33 @@ export function useCutoutImage(url: string | undefined, mode: ChromaMode): strin
 
 export function preloadPinCutouts(urls: string[], mode: ChromaMode): Promise<void> {
   return Promise.all(urls.map((u) => loadCutoutAsset(u, mode))).then(() => undefined);
+}
+
+export async function preloadCutoutPairs(
+  items: Array<{ url?: string; mode?: ChromaMode }>,
+  concurrency = 4
+): Promise<void> {
+  const unique: Array<{ url: string; mode: ChromaMode }> = [];
+  const seen = new Set<string>();
+  for (const item of items) {
+    if (!item.url || !item.mode) continue;
+    const key = `${item.mode}:${item.url}`;
+    if (seen.has(key) || assetCache.has(key)) continue;
+    seen.add(key);
+    unique.push({ url: item.url, mode: item.mode });
+  }
+  if (unique.length === 0) return;
+
+  let cursor = 0;
+  const workerCount = Math.min(concurrency, unique.length);
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (cursor < unique.length) {
+        const next = unique[cursor++];
+        await loadCutoutAsset(next.url, next.mode);
+      }
+    })
+  );
 }
 
 export function getCrestChromaMode(

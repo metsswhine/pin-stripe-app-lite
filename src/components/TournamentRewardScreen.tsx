@@ -52,9 +52,9 @@ const RecruitPinCard: React.FC<{
       }`}
     >
       <div className="w-11 h-14 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center p-1 shrink-0 relative">
-        {pin.imageUrl && (
+        {pin.imageUrl && cutoutUrl && (
           <img
-            src={cutoutUrl ?? pin.imageUrl}
+            src={cutoutUrl}
             alt={pin.name}
             referrerPolicy="no-referrer"
             className="w-full h-full object-contain"
@@ -216,7 +216,7 @@ export const TournamentRewardScreen: React.FC<TournamentRewardScreenProps> = ({
             <Trophy className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
             <div className="text-xs leading-snug">
               <div className="font-black text-amber-200">
-                WORLD PIN STRIKE CUP 優勝おめでとう！
+                WORLD BowlingBattleStadium CUP 優勝おめでとう！
               </div>
               <p className="text-slate-200 mt-0.5">
                 優勝報酬「宝箱のカギ ×1（ゴールド宝箱・広告なし）」を付与しました！最後の強化＆スカウトを確定して優勝画面（宝箱開封）へ進もう！
@@ -239,9 +239,9 @@ export const TournamentRewardScreen: React.FC<TournamentRewardScreenProps> = ({
 
           <div className="flex items-center gap-3 rounded-xl bg-slate-950/75 border border-slate-800 p-2.5">
             <div className="w-12 h-14 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center p-1 shrink-0">
-              {tournament.customPin.imageUrl && (
+              {tournament.customPin.imageUrl && playerCutout && (
                 <img
-                  src={playerCutout ?? tournament.customPin.imageUrl}
+                  src={playerCutout}
                   alt={tournament.playerName}
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-contain"

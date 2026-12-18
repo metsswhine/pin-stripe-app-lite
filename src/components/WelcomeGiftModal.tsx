@@ -1,18 +1,23 @@
 import React, { useState } from 'react';
 import { Check, Gift, Heart, Sparkles } from 'lucide-react';
 import { soundFx } from '../audio/soundFx';
-import {
-  RARITY_META,
-  getEffectiveBallStats,
-  getEffectiveGearStats,
-} from '../data/progression';
+import { WELCOME_GIFT_RUBIES, RARITY_META, getEffectiveBallStats, getEffectiveGearStats } from '../data/progression';
 import { UnifiedEquipmentEntry } from '../types/game';
 import { CATEGORY_LABELS, EquipmentEntryVisual } from './GearVisuals';
+
+const RubyGemIcon: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (
+  <svg viewBox="0 0 24 24" className={`${className} shrink-0`} aria-hidden="true">
+    <polygon points="7,3 17,3 22,9 12,21 2,9" fill="#EC4899" stroke="#FBCFE8" strokeWidth="1.5" />
+    <polygon points="7,3 17,3 15,9 9,9" fill="#F9A8D4" opacity="0.7" />
+    <polygon points="9,9 15,9 12,21" fill="#BE185D" opacity="0.75" />
+  </svg>
+);
 
 export interface WelcomeGiftOutcome {
   entry: UnifiedEquipmentEntry;
   isDuplicate: boolean;
   ticketsAwarded: number;
+  rubiesAwarded: number;
 }
 
 interface WelcomeGiftModalProps {
@@ -92,23 +97,32 @@ export const WelcomeGiftModal: React.FC<WelcomeGiftModalProps> = ({
                   <span>SPECIAL PRESENT</span>
                 </div>
                 <h3 className="text-lg font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-white to-pink-200 leading-snug">
-                  PIN STRIKE へようこそ！
+                  BowlingBattleStadium へようこそ！
                 </h3>
                 <p className="text-xs text-slate-200 leading-relaxed">
                   遊んでくれてありがとうございます！
                   <br />
                   感謝を込めて、最初の試合から使える
                   <span className="font-black text-amber-300"> 装備 </span>
-                  を1つプレゼントします！
+                  1つと
+                  <span className="font-black text-pink-300"> {WELCOME_GIFT_RUBIES}ルビー </span>
+                  をプレゼントします！
                 </p>
               </div>
 
-              {/* Festive Gift Box Emblem */}
-              <div className="py-2 flex justify-center">
-                <div className="relative w-28 h-28 rounded-3xl bg-gradient-to-b from-amber-400/25 via-fuchsia-500/20 to-slate-900 border-2 border-amber-300/80 shadow-[0_0_28px_rgba(251,191,36,0.4)] flex flex-col items-center justify-center gap-1.5 animate-pulse">
-                  <Gift className="w-12 h-12 text-amber-300 drop-shadow-[0_0_12px_rgba(251,191,36,0.7)]" />
-                  <span className="font-display font-black text-[10px] tracking-widest text-amber-200">
+              {/* Festive Gift Box & Ruby Emblem */}
+              <div className="py-2 flex items-center justify-center gap-3">
+                <div className="relative w-24 h-24 rounded-3xl bg-gradient-to-b from-amber-400/25 via-fuchsia-500/20 to-slate-900 border-2 border-amber-300/80 shadow-[0_0_24px_rgba(251,191,36,0.35)] flex flex-col items-center justify-center gap-1 animate-pulse">
+                  <Gift className="w-10 h-10 text-amber-300 drop-shadow-[0_0_12px_rgba(251,191,36,0.7)]" />
+                  <span className="font-display font-black text-[9.5px] tracking-widest text-amber-200">
                     NORMAL GEAR
+                  </span>
+                </div>
+                <span className="font-display font-black text-lg text-white/75">+</span>
+                <div className="relative w-24 h-24 rounded-3xl bg-gradient-to-b from-pink-500/25 via-fuchsia-600/20 to-slate-900 border-2 border-pink-300/80 shadow-[0_0_24px_rgba(236,72,153,0.38)] flex flex-col items-center justify-center gap-1 animate-pulse">
+                  <RubyGemIcon className="w-10 h-10 drop-shadow-[0_0_12px_rgba(236,72,153,0.7)]" />
+                  <span className="font-display font-black text-xs text-pink-200 tabular-nums">
+                    +{WELCOME_GIFT_RUBIES} ルビー
                   </span>
                 </div>
               </div>
@@ -127,6 +141,19 @@ export const WelcomeGiftModal: React.FC<WelcomeGiftModalProps> = ({
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-300/70 text-[11px] font-black text-emerald-200 animate-result-zoom">
                 <Sparkles className="w-3.5 h-3.5 text-amber-300" />
                 <span>初回プレイ特典を獲得！</span>
+              </div>
+
+              {/* Bonus Rubies Banner */}
+              <div className="rounded-2xl bg-gradient-to-r from-pink-500/25 via-fuchsia-500/20 to-pink-500/25 border border-pink-300/75 px-3.5 py-2.5 flex items-center justify-center gap-2.5 shadow-[0_0_18px_rgba(236,72,153,0.3)] animate-result-zoom">
+                <RubyGemIcon className="w-7 h-7" />
+                <div className="text-left">
+                  <div className="text-[10px] font-bold text-pink-200 leading-tight">
+                    初回ログインボーナス
+                  </div>
+                  <div className="font-display font-black text-base text-white leading-tight tabular-nums">
+                    +{outcome.rubiesAwarded} ルビー獲得！
+                  </div>
+                </div>
               </div>
 
               <div className="rounded-3xl bg-gradient-to-b from-slate-800/85 via-slate-900/95 to-slate-950 border-2 border-amber-300/80 shadow-[0_0_24px_rgba(251,191,36,0.3)] p-4 space-y-2.5 animate-level-up">

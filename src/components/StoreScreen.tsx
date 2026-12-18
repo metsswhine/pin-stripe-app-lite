@@ -433,7 +433,7 @@ export const StoreScreen: React.FC<StoreScreenProps> = ({
 
           {/* 4-Column Side-by-Side Offer Grid */}
           <div className="grid grid-cols-4 gap-1.5">
-            {/* Slot 1: Free 15 Rubies */}
+            {/* Slot 1: Free 25 Rubies */}
             <div
               className={`rounded-2xl p-1.5 border flex flex-col items-center justify-between gap-1.5 text-center min-h-[138px] ${
                 dailyStore.freeRubyClaimed

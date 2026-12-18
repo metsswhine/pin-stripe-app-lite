@@ -40,7 +40,11 @@ import { TournamentRewardScreen } from './components/TournamentRewardScreen';
 import { TournamentScreen } from './components/TournamentScreen';
 import { WelcomeGiftModal } from './components/WelcomeGiftModal';
 import {
+  BALL_TYPES,
+  FORMATION_PIN_IMAGE,
   PLAYER_PINS,
+  PLAYER_TEAM_CHROMA,
+  PLAYER_TEAM_CREST,
   RIVAL_TEAMS,
   createDefaultFormation,
   getBallById,
@@ -48,6 +52,7 @@ import {
   loadTeamSetupFromStorage,
 } from './data/pins';
 import {
+  GEAR_CATALOG,
   addCurrencies,
   addPendingTournamentGoldChest,
   applyHeartRegen,
@@ -122,6 +127,7 @@ import {
   TournamentState,
   UnifiedEquipmentEntry,
 } from './types/game';
+import { getCrestChromaMode, preloadCutoutPairs } from './utils/chromaKey';
 
 function createInitialRounds(): RoundScore[] {
   return [1, 2, 3, 4, 5].map((round) => ({
@@ -283,6 +289,40 @@ export default function App() {
   const todayDateKey = getLocalDateKey();
   const dailyOffers = useMemo(() => getDailyRandomShopOffers(), [todayDateKey]);
   const hasClaimableDaily = useMemo(() => canClaimDailyReward(economy), [economy]);
+
+  // Eagerly preload & chroma-key team crests, chests, gear, balls, and pins at startup
+  useEffect(() => {
+    const priorityItems = [
+      { url: PLAYER_TEAM_CREST, mode: PLAYER_TEAM_CHROMA },
+      ...RIVAL_TEAMS.map((team) => ({
+        url: team.crestImage,
+        mode: getCrestChromaMode(team.crestChroma),
+      })),
+      { url: FORMATION_PIN_IMAGE, mode: 'disc' as const },
+      { url: '/assets/aistudio/box_ノーマル.jpg', mode: 'green_soft' as const },
+      { url: '/assets/aistudio/box_シルバー.jpg', mode: 'green_soft' as const },
+      { url: '/assets/aistudio/box_ゴールド.jpg', mode: 'green_soft' as const },
+    ];
+
+    const secondaryItems = [
+      ...BALL_TYPES.map((b) => ({
+        url: b.imageUrl,
+        mode: b.imageChroma ?? ('green_ball' as const),
+      })),
+      ...GEAR_CATALOG.map((g) => ({
+        url: g.imageUrl,
+        mode: g.imageChroma ?? ('green_soft' as const),
+      })),
+      ...PLAYER_PINS.map((p) => ({
+        url: p.imageUrl,
+        mode: p.imageChroma ?? ('blue' as const),
+      })),
+    ];
+
+    preloadCutoutPairs(priorityItems, 4)
+      .then(() => preloadCutoutPairs(secondaryItems, 4))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (phase !== 'TITLE') return;
@@ -1724,6 +1764,7 @@ export default function App() {
 
       {phase === 'DIRECTORY' && (
         <RosterDirectoryScreen
+          unlockedTeamIds={unlockedTeamIds}
           onBack={() => setPhase('TITLE')}
           onSavedPlayersChanged={handleSavedPlayersChanged}
         />
@@ -1941,8 +1982,8 @@ export default function App() {
             <div className="h-[100dvh] flex flex-col bg-[#090F1D] text-white max-w-md mx-auto overflow-hidden">
               <header className="px-3 pt-2.5 pb-2 flex items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-display font-black text-base tracking-tight text-white whitespace-nowrap">
-                    PIN STRIKE
+                  <span className="font-display font-black text-sm tracking-tight text-white whitespace-nowrap truncate">
+                    BowlingBattleStadium
                   </span>
                   <span
                     className={`text-xs font-bold whitespace-nowrap ${
@@ -2751,13 +2792,15 @@ export default function App() {
       {welcomeGiftModalOpen && (
         <WelcomeGiftModal
           onClaim={() => {
-            const res = claimWelcomeGift(inventory);
+            const res = claimWelcomeGift(inventory, economy);
             setInventory(res.nextInventory);
+            setEconomy(res.nextEconomy);
             setWelcomeGiftClaimed(true);
             return {
               entry: res.entry,
               isDuplicate: res.isDuplicate,
               ticketsAwarded: res.ticketsAwarded,
+              rubiesAwarded: res.rubiesAwarded,
             };
           }}
           onEquipObtained={handleEquipObtainedEntry}

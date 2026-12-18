@@ -53,7 +53,7 @@ export const BUNNY_TEAM_IMAGE = '/assets/aistudio/バニーガール.jpg';
 export const PIRATES_TEAM_IMAGE = '/assets/aistudio/pirates.jpg';
 export const BODYBUILDER_TEAM_IMAGE = '/assets/aistudio/ボディビルダー.jpg';
 export const DINO_TEAM_IMAGE = '/assets/aistudio/恐竜.jpg';
-export const FORMATION_BG_IMAGE = '/assets/aistudio/フォーメーション.jpg';
+export const FORMATION_BG_IMAGE = '/assets/aistudio/_________e552a1d4.jpg';
 export const FORMATION_PIN_IMAGE = '/assets/aistudio/フォーメーション_ピン.jpg';
 
 export const PIN_SPRITE_IMAGES: string[] = [
@@ -871,7 +871,7 @@ export const BALL_TYPES: BallProfile[] = [
 export const ARENA_STAGES: ArenaStage[] = [
   {
     id: 'wood_classic',
-    name: 'PIN STRIKE CLASSIC',
+    name: 'BowlingBattleStadium CLASSIC',
     subtitle: '王道ウッド・メインアリーナ',
     tag: 'WOOD ARENA',
     accentColor: '#F59E0B',
@@ -1091,7 +1091,7 @@ export const RIVAL_TEAMS: OpponentTeam[] = [
     name: 'JAPAN NATIONALS',
     country: 'JAPAN',
     city: 'OSAKA DOME',
-    styleTag: '気合が空回り！日本ピン代表',
+    styleTag: '気合と情熱！日本ピン代表',
     crestImage: JAPAN_TEAM_IMAGE,
     crestChroma: 'green_clean_p2',
     accentColor: '#E11D48',
@@ -1122,7 +1122,7 @@ export const RIVAL_TEAMS: OpponentTeam[] = [
     name: 'TEAM USA STARS',
     country: 'USA',
     city: 'DALLAS RANCH',
-    styleTag: '陽気でドタバタ！星条旗ルーキーズ',
+    styleTag: '陽気でパワフル！星条旗ルーキーズ',
     crestImage: USA_TEAM_IMAGE,
     crestChroma: 'green_clean_p2',
     accentColor: '#2563EB',
@@ -1153,7 +1153,7 @@ export const RIVAL_TEAMS: OpponentTeam[] = [
     name: 'ITALY AZZURRI',
     country: 'ITALY',
     city: 'ROME COLOSSEUM',
-    styleTag: '情熱が空回り！アズーリ代表',
+    styleTag: '陽気な情熱！アズーリ代表',
     crestImage: ITALY_TEAM_IMAGE,
     crestChroma: 'green_soft_zoom2x',
     accentColor: '#0284C7',
@@ -1184,7 +1184,7 @@ export const RIVAL_TEAMS: OpponentTeam[] = [
     name: 'BRAZIL SELECAO',
     country: 'BRAZIL',
     city: 'MARACANA BOWL',
-    styleTag: '陽気なサンバで空振り！南米代表',
+    styleTag: '陽気なサンバステップ！南米代表',
     crestImage: BRAZIL_TEAM_IMAGE,
     crestChroma: 'green_clean_k2',
     accentColor: '#16A34A',
@@ -1215,7 +1215,7 @@ export const RIVAL_TEAMS: OpponentTeam[] = [
     name: 'ARGENTINA TANGO',
     country: 'ARGENTINA',
     city: 'BUENOS AIRES',
-    styleTag: 'プライド空回り！アルゼンチン代表',
+    styleTag: '誇り高きタンゴ！アルゼンチン代表',
     crestImage: ARGENTINA_TEAM_IMAGE,
     crestChroma: 'green_clean_k2',
     accentColor: '#0EA5E9',

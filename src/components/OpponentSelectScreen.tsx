@@ -19,7 +19,7 @@ const TeamCrestThumb: React.FC<{ team: OpponentTeam; unlocked: boolean }> = ({ t
     chromaMode ? team.crestImage : undefined,
     chromaMode ?? 'green'
   );
-  const src = chromaMode ? cutout ?? team.crestImage : team.crestImage;
+  const src = chromaMode ? cutout : team.crestImage;
 
   return (
     <div
@@ -27,14 +27,18 @@ const TeamCrestThumb: React.FC<{ team: OpponentTeam; unlocked: boolean }> = ({ t
         chromaMode ? 'bg-slate-900' : ''
       }`}
     >
-      <img
-        src={src}
-        alt={unlocked ? team.name : 'SECRET TEAM'}
-        referrerPolicy="no-referrer"
-        className={`${
-          chromaMode ? 'w-full h-full object-contain p-0.5' : 'w-full h-full object-cover'
-        } ${unlocked ? '' : 'brightness-0 opacity-20'}`}
-      />
+      {src ? (
+        <img
+          src={src}
+          alt={unlocked ? team.name : 'SECRET TEAM'}
+          referrerPolicy="no-referrer"
+          className={`${
+            chromaMode ? 'w-full h-full object-contain p-0.5' : 'w-full h-full object-cover'
+          } ${unlocked ? '' : 'brightness-0 opacity-20'}`}
+        />
+      ) : (
+        <div className="w-full h-full bg-slate-900/90" />
+      )}
     </div>
   );
 };
@@ -73,7 +77,7 @@ export const OpponentSelectScreen: React.FC<OpponentSelectScreenProps> = ({
 
   const selectedVisualSrc = selectedTeam
     ? selectedChromaMode
-      ? selectedCutoutUrl ?? selectedTeam.crestImage
+      ? selectedCutoutUrl
       : selectedTeam.crestImage
     : null;
 
@@ -152,16 +156,18 @@ export const OpponentSelectScreen: React.FC<OpponentSelectScreenProps> = ({
           <div className="relative z-10 h-full px-3.5 py-3 flex items-end justify-between gap-3">
             <div className="flex items-end gap-3 w-[78%] min-w-0">
               <div className="relative w-20 h-20 sm:w-22 sm:h-22 rounded-2xl overflow-hidden border-2 border-white/35 shadow-[0_8px_24px_rgba(0,0,0,0.75)] bg-slate-900/80 flex items-center justify-center shrink-0">
-                <img
-                  src={selectedVisualSrc ?? selectedTeam.crestImage}
-                  alt={selectedTeamUnlocked ? selectedTeam.name : 'SECRET TEAM'}
-                  referrerPolicy="no-referrer"
-                  className={`${
-                    selectedChromaMode
-                      ? 'w-full h-full object-contain p-0.5'
-                      : 'w-full h-full object-cover'
-                  } ${selectedTeamUnlocked ? '' : 'brightness-0 opacity-20'}`}
-                />
+                {selectedVisualSrc && (
+                  <img
+                    src={selectedVisualSrc}
+                    alt={selectedTeamUnlocked ? selectedTeam.name : 'SECRET TEAM'}
+                    referrerPolicy="no-referrer"
+                    className={`${
+                      selectedChromaMode
+                        ? 'w-full h-full object-contain p-0.5'
+                        : 'w-full h-full object-cover'
+                    } ${selectedTeamUnlocked ? '' : 'brightness-0 opacity-20'}`}
+                  />
+                )}
                 {!selectedTeamUnlocked && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/55">
                     <Lock className="w-6 h-6 text-slate-300" />

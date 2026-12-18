@@ -77,7 +77,7 @@ export const TournamentScreen: React.FC<TournamentScreenProps> = ({
             {/* Base Tournament Visual */}
             <img
               src={TOURNAMENT_BASE_IMAGE}
-              alt="WORLD PIN STRIKE CUP 全5試合を勝ち抜く育成トーナメント"
+              alt="WORLD BowlingBattleStadium CUP 全5試合を勝ち抜く育成トーナメント"
               referrerPolicy="no-referrer"
               onError={() => setImgError(true)}
               className="w-full h-full object-cover block select-none"
@@ -119,7 +119,7 @@ export const TournamentScreen: React.FC<TournamentScreenProps> = ({
             <div className="text-center space-y-1">
               <Trophy className="w-12 h-12 text-amber-300 mx-auto" />
               <div className="font-display font-black italic text-2xl text-amber-300 arcade-outline-banner">
-                WORLD PIN STRIKE CUP
+                WORLD BowlingBattleStadium CUP
               </div>
               <h1 className="text-lg font-black text-white">
                 全5試合を勝ち抜く育成トーナメント！

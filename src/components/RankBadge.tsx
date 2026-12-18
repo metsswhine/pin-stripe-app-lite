@@ -72,19 +72,12 @@ export const PinAvatar: React.FC<PinAvatarProps> = ({ pin, team, size = 'md' }) 
       <div
         className={`relative flex items-center justify-center shrink-0 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden ${boxDims}`}
       >
-        {cutoutUrl ? (
+        {cutoutUrl && (
           <img
             src={cutoutUrl}
             alt={pin.name}
             referrerPolicy="no-referrer"
             className="w-full h-full object-contain object-center scale-90 origin-center drop-shadow-xs"
-          />
-        ) : (
-          <img
-            src={pin.imageUrl}
-            alt={pin.name}
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-contain object-center scale-90 origin-center"
           />
         )}
       </div>

@@ -377,9 +377,9 @@ export const EquipmentScreen: React.FC<EquipmentScreenProps> = ({
                   aria-hidden="true"
                   className="absolute bottom-1 w-20 h-4 rounded-full bg-sky-400/25 blur-sm border border-sky-300/30"
                 />
-                {heroPin.imageUrl && (
+                {heroPin.imageUrl && heroPinCutout && (
                   <img
-                    src={heroPinCutout ?? heroPin.imageUrl}
+                    src={heroPinCutout}
                     alt="自チームピン"
                     referrerPolicy="no-referrer"
                     className="relative w-full h-full object-contain object-bottom drop-shadow-[0_10px_18px_rgba(0,0,0,0.75)]"

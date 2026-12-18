@@ -209,8 +209,8 @@ export const TournamentCeremonyTitle: React.FC<TournamentCeremonyTitleProps> = (
             </div>
 
             <div className="space-y-1">
-              <div className="font-display font-black text-xs tracking-[0.28em] text-sky-300 uppercase">
-                PIN STRIKE OFFICIAL TOURNAMENT
+              <div className="font-display font-black text-[11px] tracking-[0.2em] text-sky-300 uppercase">
+                BowlingBattleStadium OFFICIAL TOURNAMENT
               </div>
               <h1 className="font-display font-black italic text-5xl leading-[0.94] tracking-tight text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 via-amber-300 to-orange-500 drop-shadow-[0_10px_24px_rgba(0,0,0,0.9)]">
                 WORLD CUP
