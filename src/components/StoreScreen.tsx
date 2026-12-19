@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   Check,
   History,
-  Info,
   KeyRound,
   Plus,
   Sparkles,
@@ -12,19 +11,19 @@ import {
 } from 'lucide-react';
 import { soundFx } from '../audio/soundFx';
 import {
-  CHEST_DROP_TABLES,
   MAX_HEARTS,
   RARITY_META,
   STORE_CHESTS,
-  STORE_DAILY_OFFER_RUBY_PRICE,
   STORE_FREE_DAILY_RUBIES,
   STORE_TICKET_COIN_PRICE,
   formatCountdownMMSS,
+  getDailyOfferRubyPrice,
+  getEffectiveBallStats,
+  getEffectiveGearStats,
   getRubyHeartRefillCost,
   isEquipmentOwned,
 } from '../data/progression';
 import {
-  ChestTypeId,
   DailyStoreState,
   EconomyState,
   EquipmentInventoryState,
@@ -236,16 +235,6 @@ const VaultHeaderChestArtwork: React.FC = () => (
   </svg>
 );
 
-function formatDropSummary(chestId: ChestTypeId): string {
-  const t = CHEST_DROP_TABLES[chestId];
-  const parts: string[] = [];
-  if (t.LEGEND > 0) parts.push(`LEGEND ${t.LEGEND}%`);
-  if (t.EPIC > 0) parts.push(`EPIC ${t.EPIC}%`);
-  if (t.RARE > 0) parts.push(`RARE ${t.RARE}%`);
-  if (t.COMMON > 0) parts.push(`COMMON ${t.COMMON}%`);
-  return parts.join(' · ');
-}
-
 export const StoreScreen: React.FC<StoreScreenProps> = ({
   economy,
   inventory,
@@ -263,7 +252,13 @@ export const StoreScreen: React.FC<StoreScreenProps> = ({
   onBack,
 }) => {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const [infoModalTab, setInfoModalTab] = useState<'rates' | 'history' | null>(null);
+  const [historyModalOpen, setHistoryModalOpen] = useState<boolean>(false);
+  const [shopPopup, setShopPopup] = useState<
+    | { kind: 'FREE_RUBY_CLAIMED' }
+    | { kind: 'TICKET' }
+    | { kind: 'ITEM'; entry: UnifiedEquipmentEntry }
+    | null
+  >(null);
 
   const isHeartsFull = economy.hearts >= MAX_HEARTS;
   const rubyHeartCost = getRubyHeartRefillCost(economy.hearts);
@@ -409,7 +404,7 @@ export const StoreScreen: React.FC<StoreScreenProps> = ({
           </div>
         )}
 
-        {/* Section 1: Daily 4-Slot Featured Shop */}
+        {/* Section 1: Daily 6-Item Featured Shop (2 columns × 3 rows) */}
         <section className="relative rounded-3xl bg-gradient-to-b from-[#171136]/95 via-[#0B1126]/95 to-[#050814]/95 border-2 border-fuchsia-400/75 p-2.5 space-y-2.5 shadow-[0_0_26px_rgba(232,121,249,0.22),0_5px_0_#581C87]">
           <div className="flex items-center justify-between gap-2 px-0.5">
             <div className="min-w-0">
@@ -420,7 +415,7 @@ export const StoreScreen: React.FC<StoreScreenProps> = ({
                 </h2>
               </div>
               <p className="text-[10px] font-bold text-fuchsia-200/80 leading-snug mt-0.5">
-                装備・ボールは日替わり更新 · 所持済みはチケット変換
+                タップして詳細・購入 · 未所持の装備・ボールが日替わり更新
               </p>
             </div>
             <div className="px-2 py-1 rounded-xl bg-slate-950/90 border border-cyan-400/50 flex items-center gap-1 shrink-0">
@@ -431,143 +426,126 @@ export const StoreScreen: React.FC<StoreScreenProps> = ({
             </div>
           </div>
 
-          {/* 4-Column Side-by-Side Offer Grid */}
-          <div className="grid grid-cols-4 gap-1.5">
-            {/* Slot 1: Free 25 Rubies */}
-            <div
-              className={`rounded-2xl p-1.5 border flex flex-col items-center justify-between gap-1.5 text-center min-h-[138px] ${
+          {/* 2 Columns × 3 Rows = 6 Items */}
+          <div className="grid grid-cols-2 gap-2">
+            {/* 1. Free 25 Rubies */}
+            <button
+              type="button"
+              disabled={dailyStore.freeRubyClaimed}
+              onClick={() => {
+                const ok = onClaimStoreFreeRubies();
+                if (!ok) return;
+                soundFx.playCoinGain();
+                setShopPopup({ kind: 'FREE_RUBY_CLAIMED' });
+              }}
+              className={`rounded-2xl p-2.5 border flex flex-col items-center justify-between gap-2 text-center min-h-[124px] transition-all ${
                 dailyStore.freeRubyClaimed
-                  ? 'bg-slate-950/80 border-slate-700/80 opacity-70'
-                  : 'bg-gradient-to-b from-pink-950/80 via-[#1D0B26] to-[#080B18] border-pink-400/85 shadow-[0_0_14px_rgba(236,72,153,0.3)]'
+                  ? 'bg-slate-950/80 border-slate-700/80 opacity-65 cursor-not-allowed'
+                  : 'bg-gradient-to-b from-pink-950/80 via-[#1D0B26] to-[#080B18] border-pink-400/85 shadow-[0_0_14px_rgba(236,72,153,0.3)] hover:brightness-110 active:scale-[0.98] cursor-pointer'
               }`}
             >
-              <span className="px-1.5 py-0.5 rounded bg-pink-500/25 border border-pink-300/50 font-display font-black text-[8.5px] text-pink-200 tracking-wider">
-                FREE
-              </span>
-
-              <div className="w-10 h-10 rounded-xl bg-slate-950/75 border border-pink-300/30 flex items-center justify-center shrink-0">
-                <RubyGemIcon className="w-7 h-7" />
+              <div className="w-11 h-11 rounded-xl bg-slate-950/75 border border-pink-300/30 flex items-center justify-center shrink-0">
+                <RubyGemIcon className="w-8 h-8" />
               </div>
 
-              <div className="text-[10.5px] font-black text-white leading-tight">
+              <div className="text-xs font-black text-white leading-tight">
                 {STORE_FREE_DAILY_RUBIES}ルビー
               </div>
 
-              <button
-                type="button"
-                disabled={dailyStore.freeRubyClaimed}
-                onClick={() => {
-                  const ok = onClaimStoreFreeRubies();
-                  if (!ok) return;
-                  soundFx.playCoinGain();
-                  showToast(`${STORE_FREE_DAILY_RUBIES}ルビーを無料で受け取りました！`);
-                }}
-                className={`w-full min-h-[32px] px-1 rounded-xl font-black text-[10.5px] flex items-center justify-center transition-all ${
+              <div
+                className={`w-full min-h-[32px] px-2 rounded-xl font-black text-xs flex items-center justify-center ${
                   dailyStore.freeRubyClaimed
-                    ? 'bg-slate-800 text-slate-400 border border-slate-700 cursor-not-allowed'
-                    : 'bg-gradient-to-b from-emerald-300 to-teal-500 hover:from-emerald-200 hover:to-teal-400 text-slate-950 shadow-[0_2px_0_#065F46] cursor-pointer active:translate-y-[1px]'
+                    ? 'bg-slate-800 text-slate-400 border border-slate-700'
+                    : 'bg-gradient-to-b from-emerald-300 to-teal-500 text-slate-950 shadow-[0_2px_0_#065F46]'
                 }`}
               >
                 {dailyStore.freeRubyClaimed ? '受取済' : '無料'}
-              </button>
-            </div>
+              </div>
+            </button>
 
-            {/* Slot 2: Upgrade Ticket (700 Coins) */}
-            <div className="rounded-2xl p-1.5 border bg-gradient-to-b from-cyan-950/75 via-[#0B1730] to-[#070B18] border-cyan-400/80 shadow-[0_0_14px_rgba(34,211,238,0.24)] flex flex-col items-center justify-between gap-1.5 text-center min-h-[138px]">
-              <span className="px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-300/45 font-display font-black text-[8.5px] text-cyan-200 tracking-wider">
-                TICKET
-              </span>
-
-              <div className="w-10 h-10 rounded-xl bg-slate-950/75 border border-cyan-300/30 flex items-center justify-center shrink-0">
-                <UpgradeTicketIcon className="w-7 h-7" />
+            {/* 2. Upgrade Ticket (700 Coins) */}
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playTap();
+                setShopPopup({ kind: 'TICKET' });
+              }}
+              className="rounded-2xl p-2.5 border bg-gradient-to-b from-cyan-950/75 via-[#0B1730] to-[#070B18] border-cyan-400/80 shadow-[0_0_14px_rgba(34,211,238,0.24)] flex flex-col items-center justify-between gap-2 text-center min-h-[124px] hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer"
+            >
+              <div className="w-11 h-11 rounded-xl bg-slate-950/75 border border-cyan-300/30 flex items-center justify-center shrink-0">
+                <UpgradeTicketIcon className="w-8 h-8" />
               </div>
 
-              <div className="text-[10px] font-black text-white leading-tight">
+              <div className="text-xs font-black text-white leading-tight">
                 強化チケット
               </div>
 
-              <button
-                type="button"
-                disabled={!canBuyTicket}
-                onClick={() => {
-                  const ok = onBuyUpgradeTicket();
-                  if (!ok) return;
-                  soundFx.playCoinGain();
-                  showToast('強化チケット ×1 を購入しました！');
-                }}
-                className={`w-full min-h-[32px] px-1 rounded-xl font-display font-black text-[10px] tabular-nums flex items-center justify-center gap-0.5 transition-all ${
+              <div
+                className={`w-full min-h-[32px] px-2 rounded-xl font-display font-black text-xs tabular-nums flex items-center justify-center gap-1 ${
                   canBuyTicket
-                    ? 'bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 shadow-[0_2px_0_#92400E] cursor-pointer active:translate-y-[1px]'
-                    : 'bg-slate-900 text-slate-500 border border-slate-700 cursor-not-allowed'
+                    ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 shadow-[0_2px_0_#92400E]'
+                    : 'bg-slate-900 text-slate-400 border border-slate-700'
                 }`}
               >
                 <GoldCoinIcon className="w-3.5 h-3.5 shrink-0" />
                 <span>{STORE_TICKET_COIN_PRICE}</span>
-              </button>
-            </div>
+              </div>
+            </button>
 
-            {/* Slots 3 & 4: Two Daily Rotating Random Common/Rare Items (100 Rubies each) */}
+            {/* 3–6. Arm Supporter, Shoes, Glove, Ball */}
             {dailyOffers.map((entry) => {
               const isPurchased = dailyStore.purchasedOfferKeys.includes(entry.key);
               const isOwned = isEquipmentOwned(inventory, entry.category, entry.id);
-              const canAfford = !isPurchased && economy.rubies >= STORE_DAILY_OFFER_RUBY_PRICE;
-              const rarityMeta = RARITY_META[entry.rarity];
+              const price = getDailyOfferRubyPrice(entry.rarity);
+              const canAfford = !isPurchased && economy.rubies >= price;
+
+              const cardTheme =
+                entry.rarity === 'LEGEND'
+                  ? 'bg-gradient-to-b from-amber-950/80 via-[#221709] to-[#080706] border-amber-400/85 shadow-[0_0_14px_rgba(251,191,36,0.28)]'
+                  : entry.rarity === 'EPIC'
+                  ? 'bg-gradient-to-b from-purple-950/80 via-[#1B0E2E] to-[#080713] border-purple-400/85 shadow-[0_0_14px_rgba(192,132,252,0.26)]'
+                  : entry.rarity === 'RARE'
+                  ? 'bg-gradient-to-b from-sky-950/85 via-[#0B1732] to-[#070B18] border-sky-400/80 shadow-[0_0_14px_rgba(56,189,248,0.24)]'
+                  : 'bg-gradient-to-b from-slate-800/75 via-[#0E1529] to-[#070B18] border-slate-400/70';
 
               return (
-                <div
+                <button
                   key={entry.key}
-                  className={`rounded-2xl p-1.5 border flex flex-col items-center justify-between gap-1 text-center min-h-[138px] ${
+                  type="button"
+                  disabled={isPurchased}
+                  onClick={() => {
+                    soundFx.playTap();
+                    setShopPopup({ kind: 'ITEM', entry });
+                  }}
+                  className={`relative rounded-2xl p-2.5 border flex flex-col items-center justify-between gap-2 text-center min-h-[124px] transition-all ${
                     isPurchased
-                      ? 'bg-slate-950/80 border-slate-700/80 opacity-70'
-                      : entry.rarity === 'RARE'
-                      ? 'bg-gradient-to-b from-sky-950/85 via-[#0B1732] to-[#070B18] border-sky-400/80 shadow-[0_0_14px_rgba(56,189,248,0.24)]'
-                      : 'bg-gradient-to-b from-slate-800/75 via-[#0E1529] to-[#070B18] border-slate-400/70'
+                      ? 'bg-slate-950/80 border-slate-700/80 opacity-65 cursor-not-allowed'
+                      : `${cardTheme} hover:brightness-110 active:scale-[0.98] cursor-pointer`
                   }`}
                 >
-                  <div className="w-full flex items-center justify-center gap-0.5">
-                    <span
-                      className={`px-1 py-0.5 rounded font-display font-black text-[8px] leading-none border ${rarityMeta.bgClass} ${rarityMeta.borderClass} ${rarityMeta.textClass}`}
-                    >
-                      {rarityMeta.shortLabel}
+                  {isOwned && !isPurchased && (
+                    <span className="absolute top-1.5 right-1.5 px-1 py-0.5 rounded bg-cyan-950/90 border border-cyan-400/50 text-[7.5px] font-black text-cyan-200 leading-none">
+                      所持
                     </span>
-                    {isOwned && !isPurchased && (
-                      <span className="px-1 py-0.5 rounded bg-cyan-950/90 border border-cyan-400/50 text-[7.5px] font-black text-cyan-200 leading-none">
-                        所持
-                      </span>
-                    )}
-                  </div>
+                  )}
 
-                  <div className="w-10 h-10 rounded-xl bg-slate-950/80 border border-white/10 flex items-center justify-center shrink-0 overflow-hidden">
-                    <EquipmentEntryVisual entry={entry} size="sm" />
+                  <div className="w-11 h-11 rounded-xl bg-slate-950/80 border border-white/10 flex items-center justify-center shrink-0 overflow-hidden">
+                    <EquipmentEntryVisual entry={entry} size="md" />
                   </div>
 
                   <div className="w-full px-0.5">
-                    <div className="text-[9.5px] font-black text-white leading-tight line-clamp-2">
+                    <div className="text-[11px] font-black text-white leading-tight line-clamp-2">
                       {entry.name}
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    disabled={!canAfford}
-                    onClick={() => {
-                      const res = onBuyDailyOffer(entry);
-                      if (!res) return;
-                      soundFx.playEquip();
-                      if (res.isDuplicate) {
-                        showToast(
-                          `${entry.name}（所持済み）を強化チケット +${res.ticketsAwarded}枚に変換しました！`
-                        );
-                      } else {
-                        showToast(`${entry.name} を獲得しました！`);
-                      }
-                    }}
-                    className={`w-full min-h-[32px] px-1 rounded-xl font-display font-black text-[10px] tabular-nums flex items-center justify-center gap-0.5 transition-all ${
+                  <div
+                    className={`w-full min-h-[32px] px-2 rounded-xl font-display font-black text-xs tabular-nums flex items-center justify-center gap-1 ${
                       isPurchased
-                        ? 'bg-slate-800 text-slate-400 border border-slate-700 cursor-not-allowed'
+                        ? 'bg-slate-800 text-slate-400 border border-slate-700'
                         : canAfford
-                        ? 'bg-gradient-to-b from-fuchsia-400 via-pink-500 to-rose-600 hover:from-fuchsia-300 hover:to-rose-500 text-white shadow-[0_2px_0_#831843] cursor-pointer active:translate-y-[1px]'
-                        : 'bg-slate-900 text-slate-500 border border-slate-700 cursor-not-allowed'
+                        ? 'bg-gradient-to-b from-fuchsia-400 via-pink-500 to-rose-600 text-white shadow-[0_2px_0_#831843]'
+                        : 'bg-slate-900 text-slate-400 border border-slate-700'
                     }`}
                   >
                     {isPurchased ? (
@@ -575,11 +553,11 @@ export const StoreScreen: React.FC<StoreScreenProps> = ({
                     ) : (
                       <>
                         <RubyGemIcon className="w-3.5 h-3.5 shrink-0" />
-                        <span>{STORE_DAILY_OFFER_RUBY_PRICE}</span>
+                        <span>{price}</span>
                       </>
                     )}
-                  </button>
-                </div>
+                  </div>
+                </button>
               );
             })}
           </div>
@@ -725,34 +703,20 @@ export const StoreScreen: React.FC<StoreScreenProps> = ({
                     </div>
                   )}
 
-                  <div className="pt-1 border-t border-white/10 font-display text-[9.5px] font-bold text-slate-300 tabular-nums truncate">
-                    排出率：{formatDropSummary(chest.id)}
-                  </div>
                 </div>
               );
             })}
           </div>
 
-          {/* Drop Table & Chest History Modal Triggers */}
-          <div className="grid grid-cols-2 gap-2 pt-0.5">
+          {/* Chest History Modal Trigger */}
+          <div className="pt-0.5">
             <button
               type="button"
               onClick={() => {
                 soundFx.playTap();
-                setInfoModalTab('rates');
+                setHistoryModalOpen(true);
               }}
-              className="min-h-[38px] rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-sky-200 flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <Info className="w-3.5 h-3.5 text-sky-400" />
-              <span>排出確率の詳細</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playTap();
-                setInfoModalTab('history');
-              }}
-              className="min-h-[38px] rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full min-h-[38px] rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <History className="w-3.5 h-3.5 text-amber-400" />
               <span>獲得履歴（{inventory.chestHistory.length}）</span>
@@ -838,19 +802,17 @@ export const StoreScreen: React.FC<StoreScreenProps> = ({
         </section>
       </main>
 
-      {/* Drop Rates & Chest History Modal */}
-      {infoModalTab && (
+      {/* Chest History Modal */}
+      {historyModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
           <div className="w-full max-w-md bg-[#0B1224] border border-slate-700 rounded-t-3xl sm:rounded-3xl max-h-[82dvh] flex flex-col shadow-2xl overflow-hidden text-white">
             <div className="px-4 py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between shrink-0">
-              <h3 className="text-base font-black">
-                {infoModalTab === 'rates' ? '宝箱の排出確率・変換ルール' : '宝箱 獲得履歴'}
-              </h3>
+              <h3 className="text-base font-black">宝箱 獲得履歴</h3>
               <button
                 type="button"
                 onClick={() => {
                   soundFx.playTap();
-                  setInfoModalTab(null);
+                  setHistoryModalOpen(false);
                 }}
                 aria-label="閉じる"
                 className="min-h-[40px] min-w-[40px] rounded-xl bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-white cursor-pointer"
@@ -860,54 +822,7 @@ export const StoreScreen: React.FC<StoreScreenProps> = ({
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-3">
-              {infoModalTab === 'rates' ? (
-                <>
-                  {STORE_CHESTS.map((chest) => {
-                    const t = CHEST_DROP_TABLES[chest.id];
-                    return (
-                      <div
-                        key={chest.id}
-                        className="rounded-2xl bg-slate-900 border border-slate-800 p-3 space-y-2"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-black text-sm text-white">{chest.name}</span>
-                          <span className="font-display text-xs font-bold text-slate-300">
-                            {chest.priceLabel}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-4 gap-1.5 text-center tabular-nums">
-                          {(['COMMON', 'RARE', 'EPIC', 'LEGEND'] as const).map((r) => (
-                            <div
-                              key={r}
-                              className="rounded-lg bg-slate-950 border border-slate-800 py-1.5"
-                            >
-                              <div className={`font-display text-[9px] font-black ${RARITY_META[r].textClass}`}>
-                                {r}
-                              </div>
-                              <div className="font-display text-xs font-black text-white mt-0.5">
-                                {t[r]}%
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  <div className="rounded-2xl bg-sky-950/40 border border-sky-400/40 p-3 text-xs text-slate-200 space-y-1.5 leading-relaxed">
-                    <div className="font-black text-cyan-300 flex items-center gap-1.5">
-                      <UpgradeTicketIcon className="w-4 h-4" />
-                      <span>重複装備の変換＆レベル強化</span>
-                    </div>
-                    <p>
-                      すでに所持している装備が排出されると、自動で「強化チケット」に変換されます（COMMON: 1枚 / RARE: 2枚 / EPIC: 3枚 / LEGEND: 5枚）。
-                    </p>
-                    <p>
-                      強化チケットを消費して装備のレベルを最大Lv.5まで上げることができます（Lv1→2: 1枚 / Lv2→3: 2枚 / Lv3→4: 3枚 / Lv4→5: 4枚）。
-                    </p>
-                  </div>
-                </>
-              ) : inventory.chestHistory.length === 0 ? (
+              {inventory.chestHistory.length === 0 ? (
                 <div className="rounded-2xl bg-slate-900 border border-dashed border-slate-700 p-6 text-center text-xs font-bold text-slate-400">
                   まだ宝箱の開封履歴はありません。
                 </div>
@@ -946,6 +861,193 @@ export const StoreScreen: React.FC<StoreScreenProps> = ({
                 </div>
               )}
             </div>
+          </div>
+        </div>
+      )}
+      {/* Small Store Item / Ticket / Free Ruby Popup */}
+      {shopPopup && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => {
+            soundFx.playTap();
+            setShopPopup(null);
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[320px] rounded-3xl bg-gradient-to-b from-[#1A1638] via-[#0B1224] to-[#060914] border-2 border-fuchsia-400/70 shadow-[0_20px_60px_rgba(0,0,0,0.85),0_0_26px_rgba(232,121,249,0.28)] p-4 text-center text-white space-y-3"
+          >
+            {shopPopup.kind === 'FREE_RUBY_CLAIMED' && (
+              <>
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-pink-500/20 border border-pink-300/60 flex items-center justify-center">
+                  <RubyGemIcon className="w-9 h-9" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-lg font-black text-white">購入しました！</h3>
+                  <p className="text-xs font-bold text-pink-200 tabular-nums">
+                    {STORE_FREE_DAILY_RUBIES}ルビーを獲得しました！
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playTap();
+                    setShopPopup(null);
+                  }}
+                  className="w-full min-h-[42px] rounded-xl bg-gradient-to-b from-emerald-300 to-teal-500 hover:from-emerald-200 hover:to-teal-400 text-slate-950 font-black text-sm shadow-[0_3px_0_#065F46] cursor-pointer active:translate-y-[1px]"
+                >
+                  OK
+                </button>
+              </>
+            )}
+
+            {shopPopup.kind === 'TICKET' && (
+              <>
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-cyan-500/15 border border-cyan-300/50 flex items-center justify-center">
+                  <UpgradeTicketIcon className="w-9 h-9" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-base font-black text-white">強化チケット</h3>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    装備品やボールのレベルアップ（最大Lv.5）に使用できる強化チケットを1枚購入します。
+                  </p>
+                  <div className="text-[11px] font-bold text-cyan-300 tabular-nums pt-0.5">
+                    現在の所持数：{inventory.upgradeTickets}枚
+                  </div>
+                </div>
+
+                {!canBuyTicket && (
+                  <div className="text-[11px] font-bold text-rose-300">
+                    コインが足りません（所持 {economy.coins.toLocaleString()}）
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playTap();
+                      setShopPopup(null);
+                    }}
+                    className="min-h-[42px] rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200 cursor-pointer"
+                  >
+                    閉じる
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canBuyTicket}
+                    onClick={() => {
+                      const ok = onBuyUpgradeTicket();
+                      if (!ok) return;
+                      soundFx.playCoinGain();
+                      setShopPopup(null);
+                      showToast('強化チケット ×1 を購入しました！');
+                    }}
+                    className={`min-h-[42px] rounded-xl font-black text-xs tabular-nums flex items-center justify-center gap-1 transition-all ${
+                      canBuyTicket
+                        ? 'bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-slate-950 shadow-[0_3px_0_#92400E] cursor-pointer active:translate-y-[1px]'
+                        : 'bg-slate-900 text-slate-500 border border-slate-700 cursor-not-allowed'
+                    }`}
+                  >
+                    <GoldCoinIcon className="w-3.5 h-3.5 shrink-0" />
+                    <span>{STORE_TICKET_COIN_PRICE}で購入</span>
+                  </button>
+                </div>
+              </>
+            )}
+
+            {shopPopup.kind === 'ITEM' && (() => {
+              const entry = shopPopup.entry;
+              const isOwned = isEquipmentOwned(inventory, entry.category, entry.id);
+              const price = getDailyOfferRubyPrice(entry.rarity);
+              const canAfford = economy.rubies >= price;
+
+              const statParts: string[] = [];
+              if (entry.ball) {
+                const s = getEffectiveBallStats(entry.ball, 1);
+                if (s.powerBonus > 0) statParts.push(`PWR +${s.powerBonus}`);
+                if (s.curveBonus > 0) statParts.push(`CRV +${s.curveBonus}`);
+                if (s.speedBonus > 0) statParts.push(`SPD +${s.speedBonus}`);
+              } else if (entry.gear) {
+                const s = getEffectiveGearStats(entry.gear, 1);
+                if (s.powerBonus > 0) statParts.push(`PWR +${s.powerBonus}`);
+                if (s.curveBonus > 0) statParts.push(`CRV +${s.curveBonus}`);
+                if (s.speedBonus > 0) statParts.push(`SPD +${s.speedBonus}`);
+              }
+
+              return (
+                <>
+                  <div className="w-16 h-16 mx-auto rounded-2xl bg-slate-950/90 border border-white/15 flex items-center justify-center overflow-hidden">
+                    <EquipmentEntryVisual entry={entry} size="lg" />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-[10px] font-bold text-slate-300">
+                      {CATEGORY_LABELS[entry.category]}
+                    </div>
+                    <h3 className="text-base font-black text-white leading-tight">
+                      {entry.name}
+                    </h3>
+                    {statParts.length > 0 && (
+                      <div className="font-display font-black text-[11px] text-sky-300 tabular-nums">
+                        {statParts.join(' · ')}
+                      </div>
+                    )}
+                    <p className="text-xs text-slate-300 leading-relaxed pt-0.5">
+                      {entry.description}
+                    </p>
+                    {isOwned && (
+                      <div className="text-[11px] font-bold text-cyan-300 pt-0.5">
+                        ※ 所持済みのため購入時は強化チケットに変換されます
+                      </div>
+                    )}
+                  </div>
+
+                  {!canAfford && (
+                    <div className="text-[11px] font-bold text-rose-300">
+                      ルビーが足りません（所持 {economy.rubies.toLocaleString()}）
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundFx.playTap();
+                        setShopPopup(null);
+                      }}
+                      className="min-h-[42px] rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200 cursor-pointer"
+                    >
+                      閉じる
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canAfford}
+                      onClick={() => {
+                        const res = onBuyDailyOffer(entry);
+                        if (!res) return;
+                        soundFx.playEquip();
+                        setShopPopup(null);
+                        if (res.isDuplicate) {
+                          showToast(
+                            `${entry.name}（所持済み）を強化チケット +${res.ticketsAwarded}枚に変換しました！`
+                          );
+                        } else {
+                          showToast(`${entry.name} を獲得しました！`);
+                        }
+                      }}
+                      className={`min-h-[42px] rounded-xl font-black text-xs tabular-nums flex items-center justify-center gap-1 transition-all ${
+                        canAfford
+                          ? 'bg-gradient-to-b from-fuchsia-400 via-pink-500 to-rose-600 hover:from-fuchsia-300 hover:to-rose-500 text-white shadow-[0_3px_0_#831843] cursor-pointer active:translate-y-[1px]'
+                          : 'bg-slate-900 text-slate-500 border border-slate-700 cursor-not-allowed'
+                      }`}
+                    >
+                      <RubyGemIcon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{price}で購入</span>
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}

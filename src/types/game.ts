@@ -87,6 +87,7 @@ export interface DailyStoreState {
   dateKey: string;
   freeRubyClaimed: boolean;
   purchasedOfferKeys: string[];
+  offerKeys?: string[];
 }
 
 export interface EquipmentStatsDelta {

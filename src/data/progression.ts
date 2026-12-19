@@ -37,6 +37,12 @@ export const WELCOME_GIFT_RUBIES = 300;
 export const STORE_TICKET_COIN_PRICE = 700;
 export const STORE_DAILY_OFFER_RUBY_PRICE = 100;
 
+export function getDailyOfferRubyPrice(rarity: GearRarity): number {
+  if (rarity === 'COMMON') return 50;
+  if (rarity === 'RARE') return 100;
+  return 300; // EPIC / LEGEND
+}
+
 const LOADOUT_STORAGE_KEY = 'pin_strike_loadout_v1';
 const OWNED_GEAR_STORAGE_KEY = 'pin_strike_owned_gear_v1';
 const ECONOMY_STORAGE_KEY = 'pin_strike_economy_v1';
@@ -1510,43 +1516,128 @@ function hashDateSeed(dateKey: string): number {
   return h >>> 0;
 }
 
-export function getDailyRandomShopOffers(nowMs = Date.now()): UnifiedEquipmentEntry[] {
-  const dateKey = getLocalDateKey(nowMs);
-  const pool = getAllUnifiedEquipment().filter(
-    (item) =>
-      (item.rarity === 'COMMON' || item.rarity === 'RARE') &&
-      item.key !== 'ball:normal'
-  );
-  if (pool.length <= 2) return pool;
+function shuffleWithSeed<T>(items: T[], nextRand: () => number): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(nextRand() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
 
+const DAILY_SHOP_RARITY_ORDER: GearRarity[] = ['COMMON', 'RARE', 'EPIC', 'LEGEND'];
+
+const DAILY_SHOP_RARITY_WEIGHTS: Record<GearRarity, number> = {
+  COMMON: 68,
+  RARE: 24,
+  EPIC: 6,
+  LEGEND: 2,
+};
+
+function rollDailyShopRarity(nextRand: () => number): GearRarity {
+  const total =
+    DAILY_SHOP_RARITY_WEIGHTS.COMMON +
+    DAILY_SHOP_RARITY_WEIGHTS.RARE +
+    DAILY_SHOP_RARITY_WEIGHTS.EPIC +
+    DAILY_SHOP_RARITY_WEIGHTS.LEGEND;
+  let roll = nextRand() * total;
+  for (const rarity of DAILY_SHOP_RARITY_ORDER) {
+    roll -= DAILY_SHOP_RARITY_WEIGHTS[rarity];
+    if (roll < 0) return rarity;
+  }
+  return 'COMMON';
+}
+
+function getRarityFallbackOrder(preferred: GearRarity): GearRarity[] {
+  const preferredIdx = DAILY_SHOP_RARITY_ORDER.indexOf(preferred);
+  return [...DAILY_SHOP_RARITY_ORDER].sort((a, b) => {
+    const da = Math.abs(DAILY_SHOP_RARITY_ORDER.indexOf(a) - preferredIdx);
+    const db = Math.abs(DAILY_SHOP_RARITY_ORDER.indexOf(b) - preferredIdx);
+    if (da !== db) return da - db;
+    return DAILY_SHOP_RARITY_ORDER.indexOf(a) - DAILY_SHOP_RARITY_ORDER.indexOf(b);
+  });
+}
+
+export function getDailyRandomShopOffers(
+  inventory?: EquipmentInventoryState,
+  lockedKeys?: string[],
+  nowMs = Date.now()
+): UnifiedEquipmentEntry[] {
+  if (lockedKeys && lockedKeys.length === 4) {
+    const resolved = lockedKeys
+      .map((key) => getUnifiedEquipmentByKey(key))
+      .filter((item): item is UnifiedEquipmentEntry => item !== null);
+    if (resolved.length === 4) return resolved;
+  }
+
+  const dateKey = getLocalDateKey(nowMs);
   let seed = hashDateSeed(dateKey);
   const nextRand = (): number => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   };
 
-  const shuffled = [...pool];
-  for (let i = shuffled.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(nextRand() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-  return shuffled.slice(0, 2);
+  const all = getAllUnifiedEquipment();
+  const pickWeightedFromCategory = (category: EquipmentSlotType): UnifiedEquipmentEntry[] => {
+    const pool = all.filter(
+      (item) => item.category === category && item.key !== 'ball:normal'
+    );
+    const unowned = inventory
+      ? pool.filter((item) => !isEquipmentOwned(inventory, item.category, item.id))
+      : pool;
+    const candidatePool = unowned.length > 0 ? unowned : pool;
+    if (candidatePool.length === 0) return [];
+
+    const rolledRarity = rollDailyShopRarity(nextRand);
+    for (const rarity of getRarityFallbackOrder(rolledRarity)) {
+      const matching = candidatePool.filter((item) => item.rarity === rarity);
+      if (matching.length > 0) {
+        const shuffled = shuffleWithSeed(matching, nextRand);
+        return [shuffled[0]];
+      }
+    }
+    return [shuffleWithSeed(candidatePool, nextRand)[0]];
+  };
+
+  return [
+    ...pickWeightedFromCategory('armSupporter'),
+    ...pickWeightedFromCategory('shoes'),
+    ...pickWeightedFromCategory('glove'),
+    ...pickWeightedFromCategory('ball'),
+  ];
 }
 
-export function loadDailyStoreState(nowMs = Date.now()): DailyStoreState {
+export function loadDailyStoreState(
+  nowMs = Date.now(),
+  inventory?: EquipmentInventoryState
+): DailyStoreState {
   const today = getLocalDateKey(nowMs);
   try {
     const raw = localStorage.getItem(DAILY_STORE_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<DailyStoreState>;
       if (parsed.dateKey === today) {
-        return {
+        const existingOfferKeys =
+          Array.isArray(parsed.offerKeys) &&
+          parsed.offerKeys.length === 4 &&
+          parsed.offerKeys.every((k) => typeof k === 'string' && getUnifiedEquipmentByKey(k) !== null)
+            ? parsed.offerKeys
+            : undefined;
+        const resolvedOfferKeys =
+          existingOfferKeys ??
+          getDailyRandomShopOffers(inventory, undefined, nowMs).map((o) => o.key);
+        const state: DailyStoreState = {
           dateKey: today,
           freeRubyClaimed: Boolean(parsed.freeRubyClaimed),
           purchasedOfferKeys: Array.isArray(parsed.purchasedOfferKeys)
             ? parsed.purchasedOfferKeys.filter((k): k is string => typeof k === 'string')
             : [],
+          offerKeys: resolvedOfferKeys,
         };
+        if (!existingOfferKeys) {
+          saveDailyStoreState(state);
+        }
+        return state;
       }
     }
   } catch {
@@ -1556,6 +1647,7 @@ export function loadDailyStoreState(nowMs = Date.now()): DailyStoreState {
     dateKey: today,
     freeRubyClaimed: false,
     purchasedOfferKeys: [],
+    offerKeys: getDailyRandomShopOffers(inventory, undefined, nowMs).map((o) => o.key),
   };
   saveDailyStoreState(fresh);
   return fresh;
@@ -1578,7 +1670,7 @@ export function claimStoreFreeRubies(
   const synced =
     dailyStore.dateKey === today
       ? dailyStore
-      : { dateKey: today, freeRubyClaimed: false, purchasedOfferKeys: [] };
+      : { dateKey: today, freeRubyClaimed: false, purchasedOfferKeys: [], offerKeys: dailyStore.offerKeys };
   if (synced.freeRubyClaimed) return null;
 
   const nextEconomy = addCurrencies(economy, 0, STORE_FREE_DAILY_RUBIES, nowMs);
@@ -1623,11 +1715,12 @@ export function buyDailyRandomOffer(
   const synced =
     dailyStore.dateKey === today
       ? dailyStore
-      : { dateKey: today, freeRubyClaimed: false, purchasedOfferKeys: [] };
+      : { dateKey: today, freeRubyClaimed: false, purchasedOfferKeys: [], offerKeys: dailyStore.offerKeys };
 
   if (synced.purchasedOfferKeys.includes(entry.key)) return null;
 
-  const nextEconomy = spendCurrencies(economy, 0, STORE_DAILY_OFFER_RUBY_PRICE, nowMs);
+  const price = getDailyOfferRubyPrice(entry.rarity);
+  const nextEconomy = spendCurrencies(economy, 0, price, nowMs);
   if (!nextEconomy) return null;
 
   const currentlyOwnedLevel = getEquipmentLevel(inventory, entry.category, entry.id);

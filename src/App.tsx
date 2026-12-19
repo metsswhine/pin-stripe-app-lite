@@ -212,7 +212,9 @@ export default function App() {
   );
 
   const [economy, setEconomy] = useState<EconomyState>(() => loadEconomyState());
-  const [dailyStore, setDailyStore] = useState(() => loadDailyStoreState());
+  const [dailyStore, setDailyStore] = useState(() =>
+    loadDailyStoreState(Date.now(), loadEquipmentInventory())
+  );
   const [welcomeGiftClaimed, setWelcomeGiftClaimed] = useState<boolean>(() =>
     loadWelcomeGiftClaimed()
   );
@@ -287,7 +289,10 @@ export default function App() {
     [loadout, inventory]
   );
   const todayDateKey = getLocalDateKey();
-  const dailyOffers = useMemo(() => getDailyRandomShopOffers(), [todayDateKey]);
+  const dailyOffers = useMemo(
+    () => getDailyRandomShopOffers(inventory, dailyStore.offerKeys),
+    [todayDateKey, dailyStore.offerKeys, inventory]
+  );
   const hasClaimableDaily = useMemo(() => canClaimDailyReward(economy), [economy]);
 
   // Eagerly preload & chroma-key team crests, chests, gear, balls, and pins at startup
@@ -348,9 +353,9 @@ export default function App() {
 
   useEffect(() => {
     if (phase === 'STORE') {
-      setDailyStore(loadDailyStoreState());
+      setDailyStore(loadDailyStoreState(Date.now(), inventory));
     }
-  }, [phase]);
+  }, [phase, inventory]);
 
   useEffect(() => {
     if (
